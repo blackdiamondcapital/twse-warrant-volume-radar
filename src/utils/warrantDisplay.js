@@ -132,6 +132,20 @@ export function resolveVolumeChartShares(volume, close, turnover) {
   return lots * SHARES_PER_LOT
 }
 
+const MAX_CHANGE_LOOKBACK_DAYS = 10
+
+function calendarDaysBetween(isoA, isoB) {
+  const a = String(isoA || '').slice(0, 10)
+  const b = String(isoB || '').slice(0, 10)
+  const ma = a.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const mb = b.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!ma || !mb) return null
+  const da = Date.UTC(Number(ma[1]), Number(ma[2]) - 1, Number(ma[3]))
+  const db = Date.UTC(Number(mb[1]), Number(mb[2]) - 1, Number(mb[3]))
+  return Math.round(Math.abs(db - da) / 86400000)
+}
+
+/** 用相鄰兩根有收盤的 K 推算漲跌；間隔超過 10 曆日視為不可靠，不回填。 */
 export function computeChangeFromBars(bars, asOf) {
   const asOfDate = String(asOf || '').slice(0, 10)
   const closes = (Array.isArray(bars) ? bars : [])
@@ -145,6 +159,10 @@ export function computeChangeFromBars(bars, asOf) {
   const last = closes[closes.length - 1]
   const prev = closes[closes.length - 2]
   if (!prev.close) return { price_change: null, change_pct: null }
+  const gap = calendarDaysBetween(prev.date, last.date)
+  if (gap == null || gap > MAX_CHANGE_LOOKBACK_DAYS) {
+    return { price_change: null, change_pct: null }
+  }
   const price_change = last.close - prev.close
   return {
     price_change,
