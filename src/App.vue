@@ -7,7 +7,6 @@ import {
   fetchDates,
   fetchRankings,
   fetchTimeseries,
-  fetchTaScreen,
   importLatestWarrants,
 } from './api'
 import { fetchStockPriceHistory } from './services/api.js'
@@ -24,18 +23,7 @@ import { exportHeatToExcel } from './utils/exportHeatExcel.js'
 import { excelDownloadStatus } from './utils/downloadExcel.js'
 import { buildMasterSearchParams } from './utils/masterSearchParams.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
-import { filterMasterRowsClient, TA_FULL_MARKET_SCAN_CAP, TA_SCOPED_SCAN_CAP, TA_BACKEND_CLIENT_CAP } from './utils/taScreenFilter.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
-import {
-  hasActiveTaFilters,
-  hasBackendTaFilters,
-  hasClientOnlyTaFilters,
-  pickClientOnlyTaFilters,
-  emptyTaFilters,
-  TA_FILTER_GROUPS,
-  taScreenQueryFlags,
-  activeTaFilterLabels,
-} from './lib/taScreenRules.js'
 import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
 import { readWarrantWatchlist, toggleWarrantWatchlist } from './utils/warrantWatchlist.js'
 import { applyViewPageSeo, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
@@ -198,14 +186,6 @@ function setMasterSort(key) {
     filters.sortDir = defaultMasterSortDir(normalized)
   }
   filters.page = 1
-  if (clientFilterActive.value) {
-    stopCarouselTimer()
-    carouselPlaying.value = false
-    taFilteredRows.value = applyMasterSort(taFilteredRows.value)
-    paginateClientFilteredRows(1)
-    void syncMasterCarouselRows()
-    return
-  }
   loadMaster()
 }
 
@@ -215,31 +195,9 @@ function sortDirLabel() {
 
 let masterLoadRequestId = 0
 
-const taFilters = reactive(emptyTaFilters())
-const taFilterGroups = TA_FILTER_GROUPS
-
 const masterRows = ref([])
 const masterTotal = ref(0)
-const taFilteredRows = ref([])
-const clientFilterActive = ref(false)
 
-function usesClientSideMasterResults() {
-  return clientFilterActive.value
-}
-
-function clientFilterStatusLabel(filteredCount, page) {
-  const parts = []
-  if (hasActiveTaFilters(taFilters)) parts.push('技術')
-  const tag = parts.length ? parts.join('＋') : '篩選'
-  return `符合 ${filteredCount.toLocaleString()} 檔（${tag}）· 第 ${page} 頁`
-}
-
-function paginateClientFilteredRows(page) {
-  const start = (page - 1) * filters.pageSize
-  masterRows.value = taFilteredRows.value.slice(start, start + filters.pageSize)
-  statusText.value = clientFilterStatusLabel(masterTotal.value, page)
-  scheduleMasterPriceEnrich()
-}
 const loadingMaster = ref(false)
 const masterScreenerOpen = ref(true)
 const showMasterResults = ref(false)
@@ -255,14 +213,14 @@ const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.l
 const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking', 'watchlist']
 const PAGE_H1 = {
   heat: '台股權證篩選與當日成交熱度',
-  search: '台股權證搜尋：基本面與技術面篩選',
+  search: '台股權證搜尋：基本面條件篩選',
   screener: '台股權證總覽：未到期認購認售',
   watchlist: '權證自選股',
   ranking: '權證報酬排行',
 }
 const PAGE_LEDE = {
   heat: '查詢台股認購／認售成交熱度，對照上市上櫃排行，找出當日市場焦點權證。',
-  search: '依標的、履約價、剩餘天數與技術條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
+  search: '依標的、履約價、剩餘天數與基本面條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
   screener: '瀏覽未到期台股權證列表，可切換認購／認售，並依漲跌、成交與剩餘天數排序。',
   watchlist: '集中追蹤關注的認購／認售，搭配技術分析圖表查看收盤與到期日。',
   ranking: '比較台股權證期間報酬，快速找出相對強弱的認購／認售標的。',
@@ -331,9 +289,7 @@ async function syncMasterCarouselRows() {
   const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
   let rows = []
 
-  if (clientFilterActive.value && taFilteredRows.value.length) {
-    rows = taFilteredRows.value
-  } else if (masterTotal.value <= filters.pageSize) {
+  if (masterTotal.value <= filters.pageSize) {
     rows = masterRows.value
   } else {
     try {
@@ -429,9 +385,6 @@ const masterSearchSummary = computed(() => {
     const hi = ratioMax ?? '—'
     parts.push(`行使比例 ${lo}–${hi}`)
   }
-  const ta = activeTaFilterLabels(taFilters)
-  if (ta.length) parts.push(ta.join('＋'))
-  if (ta.length) parts.unshift('日線')
   return parts.length ? parts.join(' · ') : '全部未到期權證'
 })
 
@@ -455,41 +408,13 @@ function keepUnexpiredRows(rows) {
   return (rows || []).filter(isUnexpiredWarrant)
 }
 
-function hasSearchScope() {
-  return !!(
-    filters.q?.trim()
-    || filters.type
-    || filters.expiryFrom
-    || filters.expiryTo
-    || filters.closeMin
-    || filters.closeMax
-    || filters.exerciseMin
-    || filters.exerciseMax
-    || filters.ratioMin
-    || filters.ratioMax
-    || filters.volumeMin
-    || filters.volumeMax
-    || filters.turnoverMin
-    || filters.turnoverMax
-    || filters.issuanceMin
-    || filters.issuanceMax
-    || filters.changePctMin
-    || filters.changePctMax
-    || filters.daysMin
-    || filters.daysMax
-    || (filters.market && filters.market !== 'both')
-  )
-}
-
 async function loadMaster() {
   const loadRequestId = ++masterLoadRequestId
   loadingMaster.value = true
   try {
-    const scoped = hasSearchScope()
-    const wantClientFilter = hasActiveTaFilters(taFilters)
     const codeQuery = isCodeLikeMasterQuery(filters.q)
 
-    // 標的／權證代號：優先精確比對（不受技術面篩選路徑影響）
+    // 標的／權證代號：優先精確比對
     if (codeQuery) {
       statusText.value = '載入當頁代號結果…'
       const lookupFilters = buildStockCodeLookupFilters(filters)
@@ -501,10 +426,8 @@ async function loadMaster() {
       }))
       if (loadRequestId !== masterLoadRequestId) return
       const rows = filterMasterRowsByQuery(keepUnexpiredRows(data.data || []), filters.q)
-      taFilteredRows.value = []
       masterRows.value = rows
       masterTotal.value = Number(data.total) || rows.length
-      clientFilterActive.value = false
       scheduleMasterPriceEnrich()
       const qLabel = String(filters.q).trim()
       const doneLabel = rows.length
@@ -514,68 +437,6 @@ async function loadMaster() {
       return
     }
 
-    if (wantClientFilter) {
-      const fullMarket = wantClientFilter && !scoped
-      const sortKey = filters.sort || 'volume'
-      let rows = []
-      let candidates = 0
-      let elapsedMs = null
-
-      if (hasBackendTaFilters(taFilters)) {
-        statusText.value = fullMarket ? '後端全市場技術掃描中…' : '後端技術面篩選中…'
-        const taScreenCap = hasClientOnlyTaFilters(taFilters) ? TA_BACKEND_CLIENT_CAP : 5000
-        const data = await fetchTaScreen({
-          ...buildMasterSearchParams(filters, numOrUndef, {
-            page: 1,
-            pageSize: taScreenCap,
-            sort: sortKey,
-            sortDir: filters.sortDir || 'desc',
-          }),
-          ...taScreenQueryFlags(taFilters),
-        })
-        rows = applyMasterSort(
-          filterMasterRowsByQuery(keepUnexpiredRows(data.data || []), filters.q),
-        )
-        candidates = Number(data.candidates || rows.length)
-        elapsedMs = data.elapsedMs
-      } else {
-        const scanCap = fullMarket ? TA_FULL_MARKET_SCAN_CAP : TA_SCOPED_SCAN_CAP
-        statusText.value = fullMarket
-          ? `載入成交量前 ${scanCap.toLocaleString()} 檔…`
-          : '載入候選主檔…'
-        const raw = await fetchMasterRowsUpTo(
-          { ...filters, sort: sortKey, sortDir: filters.sortDir || 'desc' },
-          numOrUndef,
-          scanCap,
-        )
-        rows = applyMasterSort(filterMasterRowsByQuery(keepUnexpiredRows(raw), filters.q))
-        candidates = rows.length
-      }
-
-      if (hasClientOnlyTaFilters(taFilters)) {
-        const clientTa = pickClientOnlyTaFilters(taFilters)
-        statusText.value = '技術面逐檔比對中…'
-        rows = await filterMasterRowsClient(rows, {
-          taFilters: clientTa,
-          onProgress: ({ done, total, matched }) => {
-            statusText.value = `技術面比對… ${done.toLocaleString()} / ${total.toLocaleString()} 檔（符合 ${matched.toLocaleString()}）`
-          },
-        })
-      }
-      if (loadRequestId !== masterLoadRequestId) return
-      taFilteredRows.value = applyMasterSort(rows)
-      masterTotal.value = taFilteredRows.value.length
-      clientFilterActive.value = true
-      const page = Math.max(1, filters.page)
-      paginateClientFilteredRows(page)
-      const sec = elapsedMs != null ? ` · ${(Number(elapsedMs) / 1000).toFixed(1)}s` : ''
-      const scopeLabel = fullMarket ? `全市場（成交量前 ${TA_FULL_MARKET_SCAN_CAP.toLocaleString()} 檔）` : '條件範圍'
-      statusText.value = `${scopeLabel}技術篩選完成：符合 ${masterTotal.value.toLocaleString()} 檔（候選 ${candidates.toLocaleString()}）${sec}`
-      return
-    }
-
-    taFilteredRows.value = []
-    clientFilterActive.value = false
     const data = await fetchMasterSearch(buildMasterSearchParams(filters, numOrUndef, {
       page: filters.page,
       pageSize: filters.pageSize,
@@ -987,9 +848,7 @@ async function onExportMaster() {
   statusText.value = '請選擇儲存位置（預設桌面）…'
   try {
     let presetRows = null
-    if (clientFilterActive.value && taFilteredRows.value.length) {
-      presetRows = taFilteredRows.value
-    } else if (masterTotal.value > 0 && masterTotal.value <= filters.pageSize) {
+    if (masterTotal.value > 0 && masterTotal.value <= filters.pageSize) {
       presetRows = masterRows.value
     }
     const { count, method } = await exportMasterToExcel(filters, numOrUndef, {
@@ -1054,16 +913,6 @@ async function onExportHeat() {
   }
 }
 
-function toggleTaFilter(key) {
-  taFilters[key] = !taFilters[key]
-}
-
-function clearTaFilters() {
-  for (const key of Object.keys(taFilters)) taFilters[key] = false
-  filters.page = 1
-  if (showMasterResults.value) loadMaster()
-}
-
 function setMasterMarket(market) {
   filters.market = market
 }
@@ -1099,10 +948,6 @@ function clearFundamentalFilters() {
 
 function onPage(p) {
   filters.page = p
-  if (usesClientSideMasterResults()) {
-    paginateClientFilteredRows(p)
-    return
-  }
   loadMaster()
 }
 
@@ -1376,7 +1221,7 @@ onUnmounted(() => {
       <div class="search-page-head">
         <i class="fas fa-search" aria-hidden="true"></i>
         <h2>權證搜尋</h2>
-        <span class="muted">依代號、基本面與技術面篩選權證</span>
+        <span class="muted">依代號與基本面條件篩選權證</span>
       </div>
       <div class="search-main">
         <div class="step-head">
@@ -1478,32 +1323,6 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="fund-block ta-block">
-        <div class="fund-head ta-head step-head">
-          <span class="step-num">03</span>
-          <h3>技術面</h3>
-          <span class="ta-period-badge">日線</span>
-        </div>
-        <p class="ta-hint muted">未填標的時掃成交量前 600 檔。可複選條件（同時符合）。多空線週期 45；KD 低檔金叉為 K 上穿 D 且 K&lt;30。</p>
-        <div
-          v-for="group in taFilterGroups"
-          :key="group.id"
-          class="ta-group"
-        >
-          <span class="ta-group-label">{{ group.label }}</span>
-          <div class="ta-chip-row ranking-period-toggle">
-            <button
-              v-for="item in group.items"
-              :key="item.key"
-              type="button"
-              class="chip-btn"
-              :class="{ active: taFilters[item.key] }"
-              @click="toggleTaFilter(item.key)"
-            >{{ item.label }}</button>
-          </div>
-        </div>
-      </div>
-
       <div class="actions">
         <button type="button" class="primary" :disabled="loadingMaster" @click="onSearch">
           {{ loadingMaster ? '搜尋中…' : '搜尋權證' }}
@@ -1518,11 +1337,6 @@ onUnmounted(() => {
           {{ importing ? '更新中…' : '更新資料' }}
         </button>
         <button type="button" class="btn-clear-sm" @click="clearFundamentalFilters">清除基本面條件</button>
-        <button
-          type="button"
-          class="btn-clear-sm"
-          @click="clearTaFilters"
-        >清除技術面</button>
       </div>
     </section>
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
