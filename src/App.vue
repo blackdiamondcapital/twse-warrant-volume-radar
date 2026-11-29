@@ -1259,7 +1259,7 @@ onUnmounted(() => {
         >
           <span class="fund-head-main">
             <span class="step-num">02</span>
-            <h3>基本面</h3>
+            <span class="fund-title">基本面</span>
             <span class="muted">履約價、剩餘天數、量價與到期日</span>
           </span>
           <span class="chev" aria-hidden="true">
@@ -2222,7 +2222,7 @@ a.btn-auth {
   font-size: 0.9rem;
   line-height: 1;
 }
-.fund-head h3,
+.fund-head .fund-title,
 .step-head h3 {
   margin: 0;
   font-size: 0.88rem;
@@ -2234,14 +2234,22 @@ a.btn-auth {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
   gap: 0.45rem 0.85rem;
   min-width: 0;
+  width: 100%;
 }
 .fund-chip-row {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  flex: 1 1 100%;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+.fund-chip-row .chip-btns,
+.fund-chip-row .ranking-period-toggle {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .range-field {
@@ -2294,16 +2302,31 @@ a.btn-auth {
   .fund-grid {
     flex-direction: column;
     align-items: stretch;
+    align-content: flex-start;
     gap: 0.5rem;
   }
+  .fund-chip-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .fund-chip-row .heat-row-label {
+    flex: 0 0 auto;
+  }
+  .fund-chip-row .chip-btns,
+  .fund-chip-row .ranking-period-toggle {
+    width: 100%;
+    flex-wrap: wrap;
+  }
   .fund-grid .range-field {
+    flex: 0 0 auto;
     width: 100%;
     flex-wrap: nowrap;
   }
 }
 @media (max-width: 980px) {
   .fund-grid .range-field--days {
-    flex: 1 1 100%;
+    flex: 0 0 auto;
     width: 100%;
   }
 }
