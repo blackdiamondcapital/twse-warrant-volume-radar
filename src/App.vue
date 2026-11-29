@@ -207,6 +207,8 @@ const masterExportIncludeIndex = ref(false)
 const heatSectionOpen = ref(true)
 /** 當日熱度：日期 chip 預設收合，避免大量交易日換行佔滿版面 */
 const heatDatesOpen = ref(false)
+/** 權證搜尋：基本面條件預設展開，可收合以騰出版面 */
+const fundSectionOpen = ref(true)
 const exportingHeat = ref(false)
 /** 站內選單：heat／search／screener／watchlist／ranking 皆為權證引擎功能 */
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
@@ -889,6 +891,10 @@ function toggleHeatSection() {
   heatSectionOpen.value = !heatSectionOpen.value
 }
 
+function toggleFundSection() {
+  fundSectionOpen.value = !fundSectionOpen.value
+}
+
 async function onExportHeat() {
   exportingHeat.value = true
   statusText.value = '請選擇儲存位置（預設桌面）…'
@@ -1243,12 +1249,25 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="fund-block">
-        <div class="fund-head step-head">
-          <span class="step-num">02</span>
-          <h3>基本面</h3>
-        </div>
-        <div class="fund-grid">
+      <div class="fund-block" :class="{ 'is-collapsed': !fundSectionOpen }">
+        <button
+          type="button"
+          class="fund-head step-head toggle"
+          :aria-expanded="fundSectionOpen"
+          :aria-label="fundSectionOpen ? '收合基本面' : '展開基本面'"
+          @click="toggleFundSection"
+        >
+          <span class="fund-head-main">
+            <span class="step-num">02</span>
+            <h3>基本面</h3>
+            <span class="muted">履約價、剩餘天數、量價與到期日</span>
+          </span>
+          <span class="chev" aria-hidden="true">
+            <span class="chev-label">{{ fundSectionOpen ? '收合' : '展開' }}</span>
+            <span class="chev-icon">{{ fundSectionOpen ? '▾' : '▸' }}</span>
+          </span>
+        </button>
+        <div v-show="fundSectionOpen" class="fund-grid">
           <div class="fund-chip-row">
             <span class="heat-row-label">市場</span>
             <div class="chip-btns ranking-period-toggle">
@@ -2141,9 +2160,8 @@ a.btn-auth {
   border-top: 1px solid rgba(212, 175, 110, 0.14);
   padding-top: 0.7rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
+  flex-direction: column;
+  gap: 0.55rem;
 }
 .step-head {
   display: inline-flex;
@@ -2161,6 +2179,32 @@ a.btn-auth {
   padding: 0.12rem 0.42rem;
   line-height: 1.2;
 }
+.fund-head.toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.fund-head-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.fund-head-main .muted {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .fund-head h3,
 .step-head h3 {
   margin: 0;
@@ -2174,7 +2218,6 @@ a.btn-auth {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem 0.85rem;
-  flex: 1;
   min-width: 0;
 }
 .fund-chip-row {
