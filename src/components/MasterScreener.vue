@@ -19,8 +19,6 @@ const props = defineProps({
   sort: { type: String, default: 'expiry' },
   sortDir: { type: String, default: 'asc' },
   starredCodes: { type: Array, default: () => [] },
-  hideHeader: { type: Boolean, default: false },
-  compactMode: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['select', 'page', 'toggle', 'export', 'update:exportIncludeIndex', 'sort', 'toggle-star'])
@@ -48,27 +46,18 @@ const countLabel = computed(() => {
 
 const panelOpen = computed(() => props.resultsMode || props.open)
 
-const columns = computed(() => {
-  if (props.compactMode) {
-    return [
-      { key: 'code', label: '代號', sortKey: 'code' },
-      { key: 'name', label: '名稱', sortKey: 'name' },
-      { key: 'underlying', label: '標的', sortKey: 'underlying' },
-    ]
-  }
-  return [
-    { key: 'code', label: '代號', sortKey: 'code' },
-    { key: 'name', label: '名稱', sortKey: 'name' },
-    { key: 'underlying', label: '標的', sortKey: 'underlying' },
-    { key: 'close', label: '收盤', align: 'num', sortKey: 'close' },
-    { key: 'price_change', label: '漲跌', align: 'num', sortKey: 'price_change' },
-    { key: 'change_pct', label: '漲跌幅', align: 'num', sortKey: 'change_pct' },
-    { key: 'volume', label: '成交量', align: 'num', sortKey: 'volume' },
-    { key: 'exercise', label: '履約價', align: 'num', sortKey: 'exercise' },
-    { key: 'days', label: '剩餘天數', headerLines: ['剩餘', '天數'], align: 'num', sortKey: 'days' },
-    { key: 'expiry', label: '到期日', align: 'center', sortKey: 'expiry' },
-  ]
-})
+const columns = computed(() => [
+  { key: 'code', label: '代號', sortKey: 'code' },
+  { key: 'name', label: '名稱', sortKey: 'name' },
+  { key: 'underlying', label: '標的', sortKey: 'underlying' },
+  { key: 'close', label: '收盤', align: 'num', sortKey: 'close' },
+  { key: 'price_change', label: '漲跌', align: 'num', sortKey: 'price_change' },
+  { key: 'change_pct', label: '漲跌幅', align: 'num', sortKey: 'change_pct' },
+  { key: 'volume', label: '成交量', align: 'num', sortKey: 'volume' },
+  { key: 'exercise', label: '履約價', align: 'num', sortKey: 'exercise' },
+  { key: 'days', label: '剩餘天數', headerLines: ['剩餘', '天數'], align: 'num', sortKey: 'days' },
+  { key: 'expiry', label: '到期日', align: 'center', sortKey: 'expiry' },
+])
 
 function activeSortKey() {
   return props.sort === 'change' ? 'price_change' : props.sort
@@ -186,8 +175,8 @@ function changeToneClass(n) {
 </script>
 
 <template>
-  <div class="screener panel" :class="{ 'screener--results': resultsMode, 'screener--compact': compactMode }">
-    <div v-if="!hideHeader" class="head-row" :class="{ 'head-row--results': resultsMode }">
+  <div class="screener panel" :class="{ 'screener--results': resultsMode }">
+    <div class="head-row" v-if="!resultsMode">
       <button
         v-if="!resultsMode"
         type="button"
@@ -248,15 +237,13 @@ function changeToneClass(n) {
             <col class="col-code" />
             <col class="col-name" />
             <col class="col-underlying" />
-            <template v-if="!compactMode">
-              <col class="col-close" />
-              <col class="col-change" />
-              <col class="col-change-pct" />
-              <col class="col-volume" />
-              <col class="col-exercise" />
-              <col class="col-days" />
-              <col class="col-expiry" />
-            </template>
+            <col class="col-close" />
+            <col class="col-change" />
+            <col class="col-change-pct" />
+            <col class="col-volume" />
+            <col class="col-exercise" />
+            <col class="col-days" />
+            <col class="col-expiry" />
           </colgroup>
           <thead>
             <tr>
@@ -312,7 +299,7 @@ function changeToneClass(n) {
               </td>
               <td class="mono col-code">{{ row.warrant_code }}</td>
               <td class="col-name" :title="row.warrant_name || ''">{{ row.warrant_name }}</td>
-              <td class="underlying col-underlying" :class="{ 'underlying--compact': compactMode }">
+              <td class="underlying col-underlying">
                 <span v-if="row.underlying_code" class="mono code">{{ row.underlying_code }}</span>
                 <span v-else class="muted">—</span>
                 <span
@@ -321,7 +308,6 @@ function changeToneClass(n) {
                   :class="isPutWarrant(row) ? 'put' : 'call'"
                 >{{ warrantTypeLabel(row) }}</span>
               </td>
-              <template v-if="!compactMode">
               <td class="num mono col-close">{{ fmt(row.close_price, 2) }}</td>
               <td class="num mono col-change" :class="changeToneClass(rowPriceChange(row))">
                 {{ fmtSigned(rowPriceChange(row), 2) }}
@@ -338,7 +324,6 @@ function changeToneClass(n) {
                 <span class="expiry-full">{{ fmtExpiry(row) }}</span>
                 <span class="expiry-short">{{ fmtExpiryShort(row) }}</span>
               </td>
-              </template>
             </tr>
           </tbody>
         </table>
@@ -631,12 +616,6 @@ function changeToneClass(n) {
   gap: 0.2rem;
   line-height: 1.25;
 }
-.underlying--compact {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-}
 .underlying .code {
   font-size: 0.84rem;
   font-weight: 600;
@@ -654,58 +633,6 @@ function changeToneClass(n) {
 .screener table.data tbody tr.selected {
   background: rgba(212, 175, 110, 0.10);
 }
-.screener--compact {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.screener--compact .table-wrap {
-  border: 1px solid rgba(232, 201, 138, 0.24);
-  border-radius: 18px;
-  overflow: hidden;
-  background: rgba(6, 11, 22, 0.28);
-}
-.screener--compact .master-table {
-  min-width: 0;
-  width: 100%;
-  table-layout: auto;
-}
-.screener--compact .master-table .col-star { width: 2.6rem; }
-.screener--compact .master-table .col-code { width: 8rem; }
-.screener--compact .master-table .col-name { width: auto; }
-.screener--compact .master-table .col-underlying { width: 11rem; }
-.screener--compact table.data th {
-  background: linear-gradient(180deg, rgba(232, 201, 138, 0.18), rgba(176, 138, 74, 0.08));
-  color: #f3d9a4;
-  font-size: 0.98rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid rgba(232, 201, 138, 0.18);
-}
-.screener--compact table.data td {
-  font-size: 0.96rem;
-  padding-top: 0.72rem;
-  padding-bottom: 0.72rem;
-}
-.screener--compact .star-btn {
-  font-size: 1.45rem;
-}
-.screener--compact .col-code,
-.screener--compact .col-underlying .code {
-  font-size: 0.95rem;
-}
-.screener--compact .col-name {
-  font-weight: 650;
-  color: #f7edd4;
-}
-.screener--compact .type-sub {
-  font-size: 0.82rem;
-  padding: 0.22rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid currentColor;
-  background: rgba(255, 255, 255, 0.03);
-}
 @media (max-width: 640px) {
   .screener {
     padding-left: 0.45rem;
@@ -714,20 +641,10 @@ function changeToneClass(n) {
   .master-table {
     min-width: 780px;
   }
-  .screener--compact .master-table {
-    min-width: 0;
-  }
   .screener table.data th,
   .screener table.data td {
     padding: 0.42rem 0.3rem;
     font-size: 0.76rem;
-  }
-  .screener--compact table.data th,
-  .screener--compact table.data td {
-    font-size: 0.84rem;
-  }
-  .screener--compact .underlying--compact {
-    gap: 0.32rem;
   }
   .expiry-full { display: none; }
   .expiry-short { display: inline; }

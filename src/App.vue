@@ -1471,78 +1471,30 @@ onUnmounted(() => {
 
     <template v-if="engineView === 'screener' && !showMasterResults">
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
-    <section class="overview-panel panel">
-      <div class="overview-panel__head">
-        <div class="overview-panel__title">
-          <span class="overview-panel__title-icon"><i class="fas fa-list-alt" aria-hidden="true"></i></span>
-          <h2>權證總覽</h2>
-        </div>
-        <strong class="overview-panel__count">
-          符合 {{ masterTotal.toLocaleString() || '0' }} 檔
-        </strong>
+    <div class="overview-toolbar panel">
+      <span class="overview-toolbar-label">類型</span>
+      <div class="chip-btns ranking-type-toggle">
         <button
           type="button"
-          class="overview-panel__excel"
-          :class="{ 'overview-panel__excel--ready': canExportMasterResults && !exportingMaster && !loadingMaster }"
-          :disabled="exportingMaster || loadingMaster || !canExportMasterResults"
-          :title="masterExportIncludeIndex ? '匯出未到期權證（含加權／台指等指數類）' : '匯出未到期個股權證'"
-          @click="onExportMaster"
-        >
-          <i class="fas fa-file-excel" aria-hidden="true"></i>
-          <span>{{ exportingMaster ? '匯出中…' : 'Excel 匯出' }}</span>
-        </button>
+          class="chip-btn ranking-type-chip"
+          :class="{ active: filters.type === '' }"
+          @click="setMasterType('')"
+        >全部</button>
+        <button
+          type="button"
+          class="chip-btn ranking-type-chip"
+          :class="{ active: filters.type === '認購' }"
+          @click="setMasterType('認購')"
+        >認購</button>
+        <button
+          type="button"
+          class="chip-btn ranking-type-chip"
+          :class="{ active: filters.type === '認售' }"
+          @click="setMasterType('認售')"
+        >認售</button>
       </div>
-      <div class="overview-panel__search-row">
-        <div class="overview-panel__search-wrap">
-          <i class="fas fa-search" aria-hidden="true"></i>
-          <input
-            v-model="filters.q"
-            class="overview-panel__search-input"
-            placeholder="2330、5274、703349、金像電"
-            @keyup.enter="onSearch"
-          />
-          <button
-            v-if="filters.q"
-            type="button"
-            class="overview-panel__clear"
-            @click="filters.q = ''"
-          >×</button>
-        </div>
-        <button type="button" class="primary overview-panel__search-btn" :disabled="loadingMaster" @click="onSearch">
-          <i class="fas fa-search" aria-hidden="true"></i>
-          <span>{{ loadingMaster ? '搜尋中…' : '搜尋' }}</span>
-        </button>
-      </div>
-      <div class="overview-panel__filter-row">
-        <div class="chip-btns ranking-type-toggle overview-panel__chips">
-          <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '' }" @click="setMasterType('')">全部</button>
-          <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認購' }" @click="setMasterType('認購')">認購</button>
-          <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認售' }" @click="setMasterType('認售')">認售</button>
-        </div>
-        <span class="overview-panel__divider" aria-hidden="true"></span>
-        <div class="chip-btns ranking-type-toggle overview-panel__chips">
-          <button type="button" class="chip-btn ranking-type-chip" :class="{ active: !masterExportIncludeIndex }" @click="masterExportIncludeIndex = false">個股</button>
-          <button type="button" class="chip-btn ranking-type-chip" :class="{ active: masterExportIncludeIndex }" @click="masterExportIncludeIndex = true">含指數</button>
-        </div>
-      </div>
-      <div v-if="masterTotal > 0" class="overview-panel__sort-row">
-        <span class="overview-panel__sort-label">排序：</span>
-        <button type="button" class="overview-panel__sort-main" @click="setMasterSort(filters.sort)">
-          <span>{{ MASTER_SORT_OPTIONS.find((opt) => opt.key === filters.sort)?.label || '到期日' }}</span>
-          <span>{{ filters.sortDir === 'asc' ? '↑' : '↓' }}</span>
-          <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        </button>
-        <div class="chip-btns overview-panel__sort-chips">
-          <button
-            v-for="opt in MASTER_SORT_OPTIONS.filter((opt) => opt.key !== filters.sort)"
-            :key="opt.key"
-            type="button"
-            class="chip-btn"
-            @click="setMasterSort(opt.key)"
-          >{{ opt.label }}</button>
-        </div>
-      </div>
-
+    </div>
+    <div class="workspace">
       <MasterScreener
         :rows="masterRows"
         :total="masterTotal"
@@ -1557,8 +1509,6 @@ onUnmounted(() => {
         :sort-dir="filters.sortDir"
         :open="masterScreenerOpen"
         :starred-codes="watchlistCodes"
-        hide-header
-        compact-mode
         @select="selectMasterWarrant"
         @sort="setMasterSort"
         @page="onPage"
@@ -1567,7 +1517,7 @@ onUnmounted(() => {
         @update:export-include-index="masterExportIncludeIndex = $event"
         @toggle-star="onToggleWatchlist"
       />
-    </section>
+    </div>
     </template>
 
     <template v-else-if="engineView === 'screener'">
@@ -2592,35 +2542,6 @@ a.btn-auth {
   line-height: 1;
 }
 @media (max-width: 768px) {
-  .overview-panel {
-    padding: 0.8rem 0.75rem 0.85rem;
-    border-radius: 18px;
-  }
-  .overview-panel__head,
-  .overview-panel__search-row {
-    grid-template-columns: 1fr;
-  }
-  .overview-panel__title h2 {
-    font-size: 1.6rem;
-  }
-  .overview-panel__count {
-    font-size: 1rem;
-  }
-  .overview-panel__search-input {
-    font-size: 1.35rem;
-  }
-  .overview-panel__search-btn,
-  .overview-panel__excel,
-  .overview-panel__chips .chip-btn,
-  .overview-panel__chips .ranking-type-chip,
-  .overview-panel__sort-chips .chip-btn,
-  .overview-panel__sort-main {
-    min-height: 3rem;
-    font-size: 0.92rem;
-  }
-  .overview-panel__divider {
-    display: none;
-  }
   .search-bar {
     padding: 0.85rem 0.7rem 0.95rem;
     border-radius: 18px;
@@ -2856,185 +2777,20 @@ a.btn-auth {
   border-color: rgba(232, 201, 138, 0.9);
   background: linear-gradient(180deg, #e8c98a, #b08a4a);
 }
-.overview-panel {
-  display: grid;
-  gap: 0.8rem;
-  padding: 0.95rem 1rem 1rem;
-  border-radius: 22px;
-  border: 1px solid rgba(232, 201, 138, 0.32);
-  background:
-    radial-gradient(circle at top left, rgba(232, 201, 138, 0.12), transparent 26%),
-    linear-gradient(180deg, rgba(14, 21, 36, 0.98), rgba(7, 12, 24, 0.96));
-  box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 248, 230, 0.08);
-}
-.overview-panel__head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.85rem;
-}
-.overview-panel__title {
+.overview-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.8rem;
-  min-width: 0;
+  gap: 0.45rem 0.75rem;
+  margin-bottom: 0.65rem;
+  padding: 0.55rem 0.75rem;
 }
-.overview-panel__title-icon {
-  width: 2.9rem;
-  height: 2.9rem;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #e8c98a;
-  border: 1px solid rgba(232, 201, 138, 0.28);
-  background: linear-gradient(180deg, rgba(232, 201, 138, 0.12), rgba(8, 15, 28, 0.3));
-  box-shadow: 0 0 18px rgba(212, 175, 110, 0.18);
-}
-.overview-panel__title-icon i {
-  font-size: 1.4rem;
-}
-.overview-panel__title h2 {
-  margin: 0;
-  font-size: 2.2rem;
+.overview-toolbar-label {
+  font-size: 0.74rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #f7edd4;
-}
-.overview-panel__count {
-  font-size: 1.1rem;
-  color: #f7edd4;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.overview-panel__excel {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  min-height: 3.9rem;
-  padding: 0.65rem 1.15rem;
-  border-radius: 18px;
-  border: 1px solid rgba(232, 201, 138, 0.44);
-  background:
-    radial-gradient(circle at top left, rgba(232, 201, 138, 0.16), transparent 58%),
-    linear-gradient(180deg, rgba(16, 24, 40, 0.95), rgba(7, 12, 24, 0.92));
-  color: #f7edd4;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.overview-panel__excel i {
-  font-size: 1.55rem;
-}
-.overview-panel__excel--ready {
-  box-shadow: 0 0 18px rgba(212, 175, 110, 0.2);
-}
-.overview-panel__search-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem;
-}
-.overview-panel__search-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-width: 0;
-  padding: 0.85rem 1rem;
-  border-radius: 18px;
-  border: 1px solid rgba(112, 192, 255, 0.72);
-  background: linear-gradient(180deg, rgba(6, 14, 28, 0.96), rgba(8, 15, 28, 0.92));
-  box-shadow:
-    0 0 0 2px rgba(112, 192, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.overview-panel__search-wrap > i {
-  color: #f7edd4;
-  font-size: 1.8rem;
-}
-.overview-panel__search-input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: #fff;
-  font-size: 2.1rem;
-  font-weight: 700;
-}
-.overview-panel__search-input:focus {
-  box-shadow: none;
-}
-.overview-panel__clear {
-  width: 2.25rem;
-  height: 2.25rem;
+  letter-spacing: 0.06em;
+  color: #c9b08a;
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 1.5rem;
-  line-height: 1;
-}
-.overview-panel__search-btn {
-  min-width: 10rem;
-  min-height: 5rem;
-  gap: 0.55rem;
-  font-size: 1.15rem;
-}
-.overview-panel__search-btn i {
-  font-size: 1.45rem;
-}
-.overview-panel__filter-row,
-.overview-panel__sort-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 0.85rem;
-}
-.overview-panel__chips .chip-btn,
-.overview-panel__chips .ranking-type-chip,
-.overview-panel__sort-chips .chip-btn,
-.overview-panel__sort-main {
-  min-height: 3.5rem;
-  padding: 0.5rem 1.55rem;
-  border-radius: 999px;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.overview-panel__divider {
-  width: 1px;
-  height: 2rem;
-  background: rgba(232, 201, 138, 0.34);
-}
-.overview-panel__sort-label {
-  color: #f7edd4;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.overview-panel__sort-main {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  border: 1px solid rgba(232, 201, 138, 0.55);
-  background:
-    radial-gradient(circle at top left, rgba(232, 201, 138, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(18, 27, 44, 0.95), rgba(8, 12, 22, 0.9));
-  color: #f7edd4;
-  box-shadow: 0 0 16px rgba(212, 175, 110, 0.18);
-}
-.overview-panel__sort-main i {
-  font-size: 0.9rem;
-}
-.overview-panel__sort-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
 }
 .results-toolbar-row--search {
   gap: 0.35rem;
