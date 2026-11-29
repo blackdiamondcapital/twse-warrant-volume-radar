@@ -2205,6 +2205,23 @@ a.btn-auth {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.fund-head .chev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.fund-head .chev-label {
+  letter-spacing: 0.02em;
+}
+.fund-head .chev-icon {
+  font-size: 0.9rem;
+  line-height: 1;
+}
 .fund-head h3,
 .step-head h3 {
   margin: 0;
