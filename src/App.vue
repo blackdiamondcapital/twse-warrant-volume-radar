@@ -876,6 +876,21 @@ function setMasterType(type) {
   }
 }
 
+async function onOverviewSearch() {
+  filters.page = 1
+  await loadMaster()
+}
+
+function clearOverviewQuery() {
+  filters.q = ''
+  filters.page = 1
+  if (engineView.value === 'screener' && !showMasterResults.value) loadMaster()
+}
+
+function onOverviewIncludeIndex(value) {
+  masterExportIncludeIndex.value = Boolean(value)
+}
+
 async function setMasterTypeAndSearch(type) {
   if (filters.type === type && showMasterResults.value) return
   filters.type = type
@@ -1161,7 +1176,7 @@ onUnmounted(() => {
       </div>
     </nav>
 
-    <template v-if="engineView === 'heat' || engineView === 'watchlist' || engineView === 'ranking' || (engineView === 'screener' && !showMasterResults)">
+    <template v-if="engineView === 'heat' || engineView === 'watchlist' || engineView === 'ranking'">
     <header class="hero">
       <div class="page-title">
         <h1>{{ pageH1 }}</h1>
@@ -1469,29 +1484,6 @@ onUnmounted(() => {
 
     <template v-if="engineView === 'screener' && !showMasterResults">
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
-    <div class="overview-toolbar panel">
-      <span class="overview-toolbar-label">類型</span>
-      <div class="chip-btns ranking-type-toggle">
-        <button
-          type="button"
-          class="chip-btn ranking-type-chip"
-          :class="{ active: filters.type === '' }"
-          @click="setMasterType('')"
-        >全部</button>
-        <button
-          type="button"
-          class="chip-btn ranking-type-chip"
-          :class="{ active: filters.type === '認購' }"
-          @click="setMasterType('認購')"
-        >認購</button>
-        <button
-          type="button"
-          class="chip-btn ranking-type-chip"
-          :class="{ active: filters.type === '認售' }"
-          @click="setMasterType('認售')"
-        >認售</button>
-      </div>
-    </div>
     <div class="workspace">
       <MasterScreener
         :rows="masterRows"
@@ -1505,15 +1497,21 @@ onUnmounted(() => {
         :selected-code="selected?.warrant_code || ''"
         :sort="filters.sort"
         :sort-dir="filters.sortDir"
-        :open="masterScreenerOpen"
+        :open="true"
         :starred-codes="watchlistCodes"
+        :query="filters.q"
+        :warrant-type="filters.type"
+        :sort-options="MASTER_SORT_OPTIONS.filter((opt) => opt.key !== 'close')"
         @select="selectMasterWarrant"
         @sort="setMasterSort"
         @page="onPage"
-        @toggle="toggleMasterScreener"
         @export="onExportMaster"
-        @update:export-include-index="masterExportIncludeIndex = $event"
+        @update:export-include-index="onOverviewIncludeIndex"
         @toggle-star="onToggleWatchlist"
+        @update:query="filters.q = $event"
+        @search="onOverviewSearch"
+        @set-type="setMasterType"
+        @clear-query="clearOverviewQuery"
       />
     </div>
     </template>

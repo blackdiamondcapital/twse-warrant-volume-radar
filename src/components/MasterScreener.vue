@@ -19,9 +19,23 @@ const props = defineProps({
   sort: { type: String, default: 'expiry' },
   sortDir: { type: String, default: 'asc' },
   starredCodes: { type: Array, default: () => [] },
+  query: { type: String, default: '' },
+  warrantType: { type: String, default: '' },
+  sortOptions: {
+    type: Array,
+    default: () => [
+      { key: 'expiry', label: '到期日' },
+      { key: 'volume', label: '成交量' },
+      { key: 'exercise', label: '履約價' },
+      { key: 'days', label: '剩餘天數' },
+    ],
+  },
 })
 
-const emit = defineEmits(['select', 'page', 'toggle', 'export', 'update:exportIncludeIndex', 'sort', 'toggle-star'])
+const emit = defineEmits([
+  'select', 'page', 'toggle', 'export', 'update:exportIncludeIndex', 'sort', 'toggle-star',
+  'search', 'update:query', 'set-type', 'clear-query',
+])
 
 const starredSet = computed(() => new Set(
   (props.starredCodes || []).map((c) => String(c || '').toUpperCase()),
@@ -46,7 +60,7 @@ const countLabel = computed(() => {
 
 const panelOpen = computed(() => props.resultsMode || props.open)
 
-const columns = computed(() => [
+const allColumns = [
   { key: 'code', label: '代號', sortKey: 'code' },
   { key: 'name', label: '名稱', sortKey: 'name' },
   { key: 'underlying', label: '標的', sortKey: 'underlying' },
@@ -57,7 +71,19 @@ const columns = computed(() => [
   { key: 'exercise', label: '履約價', align: 'num', sortKey: 'exercise' },
   { key: 'days', label: '剩餘天數', headerLines: ['剩餘', '天數'], align: 'num', sortKey: 'days' },
   { key: 'expiry', label: '到期日', align: 'center', sortKey: 'expiry' },
-])
+]
+const columns = computed(() => (
+  props.resultsMode
+    ? allColumns
+    : allColumns.filter((col) => ['code', 'name', 'underlying'].includes(col.key))
+))
+
+const compactOverview = computed(() => !props.resultsMode)
+
+function sortChipLabel(opt) {
+  if (props.sort !== opt.key) return opt.label
+  return `${opt.label} ${props.sortDir === 'asc' ? '↑' : '↓'}`
+}
 
 function activeSortKey() {
   return props.sort === 'change' ? 'price_change' : props.sort
@@ -175,55 +201,73 @@ function changeToneClass(n) {
 </script>
 
 <template>
-  <div class="screener panel" :class="{ 'screener--results': resultsMode }">
-    <div class="head-row" v-if="!resultsMode">
-      <button
-        v-if="!resultsMode"
-        type="button"
-        class="head toggle"
-        :aria-expanded="panelOpen"
-        :aria-label="panelOpen ? '收合權證總覽' : '展開權證總覽'"
-        @click="emit('toggle')"
-      >
-        <div class="head-main">
-          <i class="fas fa-filter head-icon" aria-hidden="true"></i>
-          <h2>權證總覽</h2>
-          <span class="muted">{{ countLabel }}</span>
-        </div>
-        <span class="chev" aria-hidden="true">
-          <span class="chev-label">{{ panelOpen ? '收合' : '展開' }}</span>
-          <span class="chev-icon">{{ panelOpen ? '▾' : '▸' }}</span>
-        </span>
-      </button>
-      <div v-else class="head head-static">
-        <div class="head-main">
-          <h2>搜尋結果</h2>
-          <span class="muted">{{ countLabel }}</span>
-        </div>
+  <div class="screener panel" :class="{ 'screener--results': resultsMode, 'screener--overview': compactOverview }">
+    <div class="ov-head" v-if="compactOverview">
+      <div class="ov-title">
+        <span class="ov-title__icon" aria-hidden="true"><i class="fas fa-bars"></i></span>
+        <h2>權證總覽</h2>
       </div>
-      <div class="export-actions">
-        <div class="export-scope-chips">
-          <button
-            type="button"
-            :class="{ active: !exportIncludeIndex }"
-            @click.stop="emit('update:exportIncludeIndex', false)"
-          >個股</button>
-          <button
-            type="button"
-            :class="{ active: exportIncludeIndex }"
-            @click.stop="emit('update:exportIncludeIndex', true)"
-          >含指數</button>
-        </div>
+      <strong class="ov-count">{{ countLabel }}</strong>
+      <button
+        type="button"
+        class="ov-excel"
+        :disabled="exporting || loading || !canExportExcel"
+        :title="exportBtnTitle"
+        @click="emit('export')"
+      >
+        <i class="fas fa-file-excel" aria-hidden="true"></i>
+        {{ exporting ? '匯出中…' : 'Excel 匯出' }}
+      </button>
+    </div>
+
+    <div v-if="compactOverview" class="ov-search">
+      <label class="ov-search__field">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <input
+          :value="query"
+          type="search"
+          placeholder="輸入標的或權證代號（例：2330）"
+          @input="emit('update:query', $event.target.value)"
+          @keyup.enter="emit('search')"
+        />
         <button
+          v-if="query"
           type="button"
-          class="export-btn"
-          :class="{ 'export-btn--ready': canExportExcel && !exporting && !loading }"
-          :disabled="exporting || loading || !canExportExcel"
-          :title="exportBtnTitle"
-          @click.stop="emit('export')"
-        >
-          {{ exporting ? '匯出中…' : '下載 Excel' }}
-        </button>
+          class="ov-search__clear"
+          aria-label="清除搜尋"
+          @click="emit('clear-query')"
+        >×</button>
+      </label>
+      <button type="button" class="primary ov-search__btn" :disabled="loading" @click="emit('search')">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        {{ loading ? '搜尋中…' : '搜尋' }}
+      </button>
+    </div>
+
+    <div v-if="compactOverview" class="ov-filters">
+      <div class="chip-btns ranking-type-toggle">
+        <button type="button" class="chip-btn ranking-type-chip" :class="{ active: warrantType === '' }" @click="emit('set-type', '')">全部</button>
+        <button type="button" class="chip-btn ranking-type-chip" :class="{ active: warrantType === '認購' }" @click="emit('set-type', '認購')">認購</button>
+        <button type="button" class="chip-btn ranking-type-chip" :class="{ active: warrantType === '認售' }" @click="emit('set-type', '認售')">認售</button>
+      </div>
+      <span class="ov-filters__sep" aria-hidden="true"></span>
+      <div class="chip-btns ranking-period-toggle">
+        <button type="button" class="chip-btn period-chip" :class="{ active: !exportIncludeIndex }" @click="emit('update:exportIncludeIndex', false)">個股</button>
+        <button type="button" class="chip-btn period-chip" :class="{ active: exportIncludeIndex }" @click="emit('update:exportIncludeIndex', true)">含指數</button>
+      </div>
+    </div>
+
+    <div v-if="compactOverview" class="ov-sort">
+      <span class="ov-sort__label">排序：</span>
+      <div class="chip-btns ranking-period-toggle">
+        <button
+          v-for="opt in sortOptions"
+          :key="opt.key"
+          type="button"
+          class="chip-btn period-chip"
+          :class="{ active: sort === opt.key }"
+          @click="emit('sort', opt.key)"
+        >{{ sortChipLabel(opt) }}</button>
       </div>
     </div>
 
@@ -231,19 +275,21 @@ function changeToneClass(n) {
       <div v-if="loading" class="empty muted">查詢中…</div>
       <div v-else-if="!rows.length" class="empty muted">沒有符合條件的權證</div>
       <div v-else class="table-wrap">
-        <table class="data master-table">
+        <table class="data master-table" :class="{ 'master-table--compact': compactOverview }">
           <colgroup>
             <col class="col-star" />
             <col class="col-code" />
             <col class="col-name" />
             <col class="col-underlying" />
-            <col class="col-close" />
-            <col class="col-change" />
-            <col class="col-change-pct" />
-            <col class="col-volume" />
-            <col class="col-exercise" />
-            <col class="col-days" />
-            <col class="col-expiry" />
+            <template v-if="resultsMode">
+              <col class="col-close" />
+              <col class="col-change" />
+              <col class="col-change-pct" />
+              <col class="col-volume" />
+              <col class="col-exercise" />
+              <col class="col-days" />
+              <col class="col-expiry" />
+            </template>
           </colgroup>
           <thead>
             <tr>
@@ -308,22 +354,24 @@ function changeToneClass(n) {
                   :class="isPutWarrant(row) ? 'put' : 'call'"
                 >{{ warrantTypeLabel(row) }}</span>
               </td>
-              <td class="num mono col-close">{{ fmt(row.close_price, 2) }}</td>
-              <td class="num mono col-change" :class="changeToneClass(rowPriceChange(row))">
-                {{ fmtSigned(rowPriceChange(row), 2) }}
-              </td>
-              <td class="num mono col-change-pct" :class="changeToneClass(rowPriceChange(row))">
-                {{ fmtSignedPct(rowChangePct(row)) }}
-              </td>
-              <td class="num mono col-volume">{{ fmt(row.volume, 0) }}</td>
-              <td class="num mono col-exercise">{{ fmt(row.latest_exercise_price) }}</td>
-              <td class="num mono cell-days col-days" :class="daysClass(row)">
-                {{ fmtDays(row) }}
-              </td>
-              <td class="mono cell-expiry col-expiry" :title="fmtExpiry(row)">
-                <span class="expiry-full">{{ fmtExpiry(row) }}</span>
-                <span class="expiry-short">{{ fmtExpiryShort(row) }}</span>
-              </td>
+              <template v-if="resultsMode">
+                <td class="num mono col-close">{{ fmt(row.close_price, 2) }}</td>
+                <td class="num mono col-change" :class="changeToneClass(rowPriceChange(row))">
+                  {{ fmtSigned(rowPriceChange(row), 2) }}
+                </td>
+                <td class="num mono col-change-pct" :class="changeToneClass(rowPriceChange(row))">
+                  {{ fmtSignedPct(rowChangePct(row)) }}
+                </td>
+                <td class="num mono col-volume">{{ fmt(row.volume, 0) }}</td>
+                <td class="num mono col-exercise">{{ fmt(row.latest_exercise_price) }}</td>
+                <td class="num mono cell-days col-days" :class="daysClass(row)">
+                  {{ fmtDays(row) }}
+                </td>
+                <td class="mono cell-expiry col-expiry" :title="fmtExpiry(row)">
+                  <span class="expiry-full">{{ fmtExpiry(row) }}</span>
+                  <span class="expiry-short">{{ fmtExpiryShort(row) }}</span>
+                </td>
+              </template>
             </tr>
           </tbody>
         </table>
@@ -340,6 +388,177 @@ function changeToneClass(n) {
 
 <style scoped>
 .screener { padding: 0.65rem 1.1rem 1.1rem; min-width: 0; overflow: hidden; }
+.screener--overview {
+  padding: 1rem 1.05rem 1.1rem;
+  border-radius: 18px;
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  background:
+    radial-gradient(circle at top left, rgba(232, 201, 138, 0.12), transparent 28%),
+    linear-gradient(180deg, rgba(16, 24, 40, 0.98), rgba(7, 12, 24, 0.96));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 248, 230, 0.08);
+}
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.ov-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.ov-title__icon {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #e8c98a;
+  border: 1px solid rgba(232, 201, 138, 0.3);
+  background: radial-gradient(circle at 30% 20%, rgba(232, 201, 138, 0.24), rgba(8, 15, 28, 0.35));
+}
+.ov-title h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #f7edd4;
+  letter-spacing: 0.04em;
+}
+.ov-count {
+  margin-left: auto;
+  color: #f7edd4;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.ov-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 12px;
+  padding: 0.42rem 0.8rem;
+  color: #f4e6c4;
+  border: 1px solid rgba(232, 201, 138, 0.4);
+  background: linear-gradient(180deg, rgba(18, 27, 44, 0.95), rgba(8, 12, 22, 0.9));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ov-excel i { color: #3cb371; }
+.ov-excel:disabled { opacity: 0.5; cursor: not-allowed; }
+.ov-search {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.75rem;
+}
+.ov-search__field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid rgba(232, 201, 138, 0.34);
+  background: linear-gradient(180deg, rgba(18, 27, 44, 0.95), rgba(8, 12, 22, 0.92));
+}
+.ov-search__field i { color: rgba(232, 201, 138, 0.72); }
+.ov-search__field input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+}
+.ov-search__clear {
+  border: 0;
+  background: transparent;
+  color: rgba(232, 201, 138, 0.7);
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0 0.15rem;
+}
+.ov-search__btn {
+  min-height: 2.7rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.ov-filters,
+.ov-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.7rem;
+}
+.ov-filters__sep {
+  width: 1px;
+  height: 1.4rem;
+  background: linear-gradient(180deg, transparent, rgba(232, 201, 138, 0.45), transparent);
+}
+.ov-sort__label {
+  color: #f3d9a4;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.chip-btns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.ranking-period-toggle,
+.ranking-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 110, 0.22);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.42) 0%, rgba(8, 15, 28, 0.88) 100%);
+}
+.chip-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(232, 201, 138, 0.68);
+  border-radius: 999px;
+  padding: 0.32rem 0.82rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip-btn.active {
+  color: #1a140c;
+  border-color: rgba(232, 201, 138, 0.9);
+  background: linear-gradient(180deg, #e8c98a, #b08a4a);
+  box-shadow: 0 6px 16px rgba(212, 175, 110, 0.24);
+}
+.screener--overview .master-table {
+  min-width: 0;
+  width: 100%;
+}
+.screener--overview .master-table .col-star { width: 2.4rem; }
+.screener--overview .master-table .col-code { width: 7.2rem; }
+.screener--overview .master-table .col-name { width: auto; }
+.screener--overview .master-table .col-underlying { width: 8.4rem; }
+.screener--overview .underlying {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+.screener--overview table.data th {
+  background: linear-gradient(180deg, rgba(232, 201, 138, 0.16), rgba(176, 138, 74, 0.06));
+  color: #f3d9a4;
+}
+.screener--overview .star-btn {
+  font-size: 1.25rem;
+}
 .table-wrap {
   width: 100%;
   max-width: 100%;
@@ -638,8 +857,21 @@ function changeToneClass(n) {
     padding-left: 0.45rem;
     padding-right: 0.45rem;
   }
+  .ov-head,
+  .ov-search,
+  .ov-filters,
+  .ov-sort {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ov-count { margin-left: 0; }
+  .ov-search__btn,
+  .ov-excel { justify-content: center; }
   .master-table {
     min-width: 780px;
+  }
+  .screener--overview .master-table {
+    min-width: 520px;
   }
   .screener table.data th,
   .screener table.data td {
