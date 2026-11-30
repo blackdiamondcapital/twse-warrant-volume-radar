@@ -191,7 +191,8 @@ const masterExportIncludeIndex = ref(false)
 const heatSectionOpen = ref(true)
 /** 當日熱度：日期 chip 預設收合，避免大量交易日換行佔滿版面 */
 const heatDatesOpen = ref(false)
-/** 權證搜尋：進階條件預設收合 */
+/** 權證搜尋：基本條件預設展開、進階條件預設收合 */
+const basicSectionOpen = ref(true)
 const advSectionOpen = ref(false)
 const searchWarrantQ = ref('')
 const searchUnderlyingQ = ref('')
@@ -246,14 +247,37 @@ const chartFullscreen = ref(false)
 const masterCarouselRows = ref([])
 const carouselIndex = ref(0)
 const carouselPlaying = ref(false)
+/** heat | screener | list — 用來在熱度切換權證／標的排行時同步輪播清單 */
+const carouselSource = ref('')
 const CAROUSEL_INTERVAL_MS = 8000
 let carouselTimer = null
 
 const masterCarouselEnabled = computed(() => masterCarouselRows.value.length > 1)
+const heatCarouselBarVisible = computed(
+  () => engineView.value === 'heat' && masterCarouselEnabled.value,
+)
 
 const carouselCurrentRow = computed(() =>
   masterCarouselRows.value[carouselIndex.value] || null,
 )
+
+const carouselLabelCode = computed(() => {
+  const row = carouselCurrentRow.value
+  if (!row) return ''
+  if (row._kind === 'underlying') {
+    return row._underlyingCode || row.underlying_code || row.warrant_code || ''
+  }
+  return row.warrant_code || ''
+})
+
+const carouselLabelName = computed(() => {
+  const row = carouselCurrentRow.value
+  if (!row) return ''
+  if (row._kind === 'underlying') {
+    return row._underlyingName || row.underlying_name || row.warrant_name || ''
+  }
+  return row.warrant_name || ''
+})
 
 function stopCarouselTimer() {
   if (carouselTimer) {
@@ -271,7 +295,7 @@ function startCarouselTimer() {
   }, CAROUSEL_INTERVAL_MS)
 }
 
-function applyCarouselList(list, selectedRow) {
+function applyCarouselList(list, selectedRow, source = '') {
   const seen = new Set()
   const next = []
   for (const row of list || []) {
@@ -282,21 +306,43 @@ function applyCarouselList(list, selectedRow) {
   }
   const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
   masterCarouselRows.value = next.slice(0, limit)
+  if (source) carouselSource.value = source
   const code = String(selectedRow?.warrant_code || '').trim()
   const idx = code
     ? masterCarouselRows.value.findIndex((r) => String(r?.warrant_code || '') === code)
     : -1
   carouselIndex.value = idx >= 0 ? idx : 0
+  if (masterCarouselRows.value.length <= 1) {
+    stopCarouselTimer()
+    carouselPlaying.value = false
+  } else if (carouselPlaying.value) {
+    startCarouselTimer()
+  }
 }
 
 function onWarrantListSelect(row, list) {
-  applyCarouselList(list, row)
+  const source = engineView.value === 'heat' ? 'heat' : 'list'
+  applyCarouselList(list, row, source)
   return selectWarrant(row)
+}
+
+function onHeatListChange(list) {
+  if (engineView.value !== 'heat') return
+  if (carouselSource.value !== 'heat') return
+  if (!masterCarouselRows.value.length) return
+  applyCarouselList(list, selected.value, 'heat')
+}
+
+function onHeatStartCarousel(list) {
+  if (!Array.isArray(list) || list.length < 2) return
+  applyCarouselList(list, list[0], 'heat')
+  return startMasterCarousel()
 }
 
 async function syncMasterCarouselRows() {
   stopCarouselTimer()
   carouselPlaying.value = false
+  carouselSource.value = 'screener'
 
   if (!masterTotal.value) {
     masterCarouselRows.value = []
@@ -479,6 +525,7 @@ async function loadMaster() {
       else {
         masterCarouselRows.value = []
         carouselIndex.value = 0
+        carouselSource.value = ''
         stopCarouselTimer()
         carouselPlaying.value = false
       }
@@ -870,13 +917,14 @@ function backToSearch() {
   carouselPlaying.value = false
   masterCarouselRows.value = []
   carouselIndex.value = 0
+  carouselSource.value = ''
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
   if (!showMasterResults.value || masterCarouselRows.value.length <= 1) {
-    applyCarouselList(masterRows.value, row)
+    applyCarouselList(masterRows.value, row, 'screener')
   }
   await selectWarrant(row)
 }
@@ -962,6 +1010,10 @@ function toggleMasterScreener() {
 
 function toggleHeatSection() {
   heatSectionOpen.value = !heatSectionOpen.value
+}
+
+function toggleBasicSection() {
+  basicSectionOpen.value = !basicSectionOpen.value
 }
 
 function toggleAdvSection() {
@@ -1202,7 +1254,37 @@ onUnmounted(() => {
       @select="onWarrantListSelect"
       @toggle-star="onToggleWatchlist"
       @status="statusText = $event"
+      @start-carousel="onHeatStartCarousel"
+      @list-change="onHeatListChange"
     />
+
+    <div v-if="heatCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
+      <div class="carousel-bar-main">
+        <span class="carousel-indicator">
+          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
+        </span>
+        <p v-if="carouselCurrentRow" class="carousel-current">
+          <span class="mono">{{ carouselLabelCode }}</span>
+          {{ carouselLabelName }}
+        </p>
+      </div>
+      <div class="carousel-btns">
+        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--play"
+          :class="{ active: carouselPlaying }"
+          @click="onCarouselToggle"
+        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
+        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
+        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
+          全螢幕圖
+        </button>
+        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
+          開始輪播
+        </button>
+      </div>
+    </div>
 
     <template v-if="engineView === 'search'">
     <section class="search-page">
@@ -1220,28 +1302,52 @@ onUnmounted(() => {
         <div class="search-quick-grid">
           <label class="search-field">
             <span>權證代號 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
-            <span class="search-field__input">
-              <i class="fas fa-search" aria-hidden="true"></i>
-              <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+            <span class="search-field__row">
+              <span class="search-field__input">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+              </span>
+              <button
+                type="button"
+                class="search-field__btn"
+                :disabled="loadingMaster"
+                @click="onSearch"
+              >{{ loadingMaster ? '搜尋中…' : '搜尋' }}</button>
             </span>
           </label>
           <label class="search-field">
             <span>標的股票代號／名稱 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
-            <span class="search-field__input">
-              <i class="fas fa-search" aria-hidden="true"></i>
-              <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+            <span class="search-field__row">
+              <span class="search-field__input">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+              </span>
+              <button
+                type="button"
+                class="search-field__btn"
+                :disabled="loadingMaster"
+                @click="onSearch"
+              >{{ loadingMaster ? '搜尋中…' : '搜尋' }}</button>
             </span>
           </label>
         </div>
       </div>
 
       <div class="search-card panel">
-        <div class="search-card__head">
-          <span class="step-num">02</span>
-          <h3>基本搜尋</h3>
-          <span class="muted">（常用條件）</span>
-        </div>
-        <div class="search-basic">
+        <button
+          type="button"
+          class="search-card__head search-card__head--toggle"
+          :aria-expanded="basicSectionOpen"
+          @click="toggleBasicSection"
+        >
+          <span class="search-card__head-main">
+            <span class="step-num">02</span>
+            <h3>基本搜尋</h3>
+            <span class="muted">（常用條件，可收合）</span>
+          </span>
+          <span class="search-card__toggle">{{ basicSectionOpen ? '收合' : '展開' }} <i class="fas" :class="basicSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
+        </button>
+        <div v-show="basicSectionOpen" class="search-basic">
           <div class="search-chip-row">
             <span class="search-chip-label">權證類型</span>
             <div class="chip-btns ranking-type-toggle">
@@ -1318,7 +1424,7 @@ onUnmounted(() => {
           <span class="search-card__head-main">
             <span class="step-num step-num--icon" aria-hidden="true"><i class="fas fa-cog"></i></span>
             <h3>03 進階搜尋條件</h3>
-            <span class="muted">（更多篩選，預設收合）</span>
+            <span class="muted">（更多篩選，可收合）</span>
           </span>
           <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
         </button>
@@ -1516,8 +1622,8 @@ onUnmounted(() => {
               輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
             </span>
             <p v-if="carouselCurrentRow" class="carousel-current">
-              <span class="mono">{{ carouselCurrentRow.warrant_code }}</span>
-              {{ carouselCurrentRow.warrant_name }}
+              <span class="mono">{{ carouselLabelCode }}</span>
+              {{ carouselLabelName }}
             </p>
           </div>
           <div class="carousel-btns">
@@ -1953,11 +2059,18 @@ onUnmounted(() => {
   font-size: 0.75rem;
   color: rgba(232, 201, 138, 0.7);
 }
+.search-field__row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  min-width: 0;
+}
 .search-field__input {
   display: flex;
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
+  flex: 1;
   padding: 0.55rem 0.8rem;
   border-radius: 12px;
   border: 1px solid rgba(232, 201, 138, 0.28);
@@ -1972,6 +2085,28 @@ onUnmounted(() => {
   padding: 0;
   box-shadow: none;
   min-width: 0;
+  width: 100%;
+}
+.search-field__btn {
+  flex-shrink: 0;
+  min-width: 4.6rem;
+  padding: 0 0.95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 201, 138, 0.95);
+  background: linear-gradient(180deg, #f0d7a0, #c49a52);
+  color: #1a140c;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(212, 175, 110, 0.22);
+}
+.search-field__btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.search-field__btn:hover:not(:disabled) {
+  filter: brightness(1.04);
 }
 .search-basic {
   display: grid;

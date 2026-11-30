@@ -51,6 +51,58 @@ export async function fetchRankings({ date, metric = 'turnover', market = 'both'
   )
 }
 
+/** 標的排行：後端以當日完整權證成交加總（非權證排行前 N 檔） */
+export async function fetchUnderlyingRankings({
+  date,
+  metric = 'turnover',
+  market = 'both',
+  type = '',
+  limit = 100,
+} = {}) {
+  const kind = type === 'call' || type === 'put' ? type : ''
+  return unwrap(
+    await api.get('/warrants/underlying-rankings', {
+      params: {
+        date: date || undefined,
+        metric,
+        market: market || 'both',
+        limit,
+        wtype: kind || undefined,
+        _ts: Date.now(),
+      },
+      headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+    }),
+    '標的排行查詢失敗',
+  )
+}
+
+/** 展開標的：該標的當日完整權證成交排行 */
+export async function fetchUnderlyingWarrants({
+  underlyingCode,
+  date,
+  metric = 'turnover',
+  market = 'both',
+  type = '',
+  limit = 200,
+} = {}) {
+  const kind = type === 'call' || type === 'put' ? type : ''
+  const code = encodeURIComponent(String(underlyingCode || '').trim())
+  return unwrap(
+    await api.get(`/warrants/underlying-rankings/${code}/warrants`, {
+      params: {
+        date: date || undefined,
+        metric,
+        market: market || 'both',
+        limit,
+        wtype: kind || undefined,
+        _ts: Date.now(),
+      },
+      headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
+    }),
+    '標的權證排行查詢失敗',
+  )
+}
+
 export async function fetchReturnRankings({
   date,
   period = 'daily',
