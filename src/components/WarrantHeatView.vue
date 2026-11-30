@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { fetchDates, fetchRankings } from '../api'
 import { exportHeatToExcel } from '../utils/exportHeatExcel.js'
 import { excelDownloadStatus } from '../utils/downloadExcel.js'
@@ -26,9 +26,24 @@ const heatType = ref('')
 const metric = ref('turnover')
 const rows = ref([])
 const loading = ref(false)
+const boardLoading = ref(false)
 const errorText = ref('')
 const exporting = ref(false)
 let reqId = 0
+let boardSwitchTimer = 0
+
+const listBusy = computed(() => loading.value || boardLoading.value)
+
+function setBoard(next) {
+  if (board.value === next) return
+  board.value = next
+  boardLoading.value = true
+  if (boardSwitchTimer) clearTimeout(boardSwitchTimer)
+  boardSwitchTimer = window.setTimeout(() => {
+    boardLoading.value = false
+    boardSwitchTimer = 0
+  }, 450)
+}
 
 const MARKET_OPTIONS = [
   { value: 'both', label: '全市場' },
@@ -222,6 +237,10 @@ onMounted(async () => {
   await loadDateList()
   await loadRankings()
 })
+
+onUnmounted(() => {
+  if (boardSwitchTimer) clearTimeout(boardSwitchTimer)
+})
 </script>
 
 <template>
@@ -242,7 +261,7 @@ onMounted(async () => {
           class="heat-tab"
           :class="{ active: board === 'warrant' }"
           :aria-selected="board === 'warrant'"
-          @click="board = 'warrant'"
+          @click="setBoard('warrant')"
         >權證排行</button>
         <button
           type="button"
@@ -250,7 +269,7 @@ onMounted(async () => {
           class="heat-tab"
           :class="{ active: board === 'underlying' }"
           :aria-selected="board === 'underlying'"
-          @click="board = 'underlying'"
+          @click="setBoard('underlying')"
         >標的排行</button>
       </div>
 
@@ -306,16 +325,17 @@ onMounted(async () => {
       </div>
 
       <div class="heat-summary">
-        <span>共 {{ displayRows.length.toLocaleString() }} 檔，依{{ metricLabel }}降冪</span>
+        <span v-if="listBusy">載入中…</span>
+        <span v-else>共 {{ displayRows.length.toLocaleString() }} 檔，依{{ metricLabel }}降冪</span>
         <button
           type="button"
           class="heat-export"
-          :disabled="exporting || loading || !rows.length"
+          :disabled="exporting || listBusy || !rows.length"
           @click="onExport"
         >{{ exporting ? '匯出中…' : '下載 Excel' }}</button>
       </div>
 
-      <div v-if="loading" class="heat-empty muted">載入熱度排行…</div>
+      <div v-if="listBusy" class="heat-empty muted">載入中…</div>
       <div v-else-if="!displayRows.length" class="heat-empty muted">{{ errorText || '目前沒有成交熱度資料' }}</div>
       <div v-else class="heat-table">
         <div class="heat-table__head">
@@ -334,15 +354,17 @@ onMounted(async () => {
           <span class="heat-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="heat-row__rank">{{ row._displayRank }}</span>
           <span class="heat-row__main">
-            <strong class="mono">{{ row._kind === 'underlying' ? row._underlyingCode : row.warrant_code }}</strong>
-            <span class="heat-row__name">
-              {{ row._kind === 'underlying' ? (row._underlyingName || '—') : (row.warrant_name || '—') }}
+            <span class="heat-row__code-line">
+              <strong class="mono">{{ row._kind === 'underlying' ? row._underlyingCode : row.warrant_code }}</strong>
               <span
                 v-if="row._kind === 'warrant' && warrantTypeLabel(row)"
                 class="tag"
                 :class="isPutWarrant(row) ? 'put' : 'call'"
               >{{ warrantTypeLabel(row) }}</span>
               <span v-else-if="row._kind === 'underlying'" class="tag count">{{ row._count }} 檔</span>
+            </span>
+            <span class="heat-row__name">
+              {{ row._kind === 'underlying' ? (row._underlyingName || '—') : (row.warrant_name || '—') }}
             </span>
           </span>
           <span class="heat-row__metric mono">{{ fmtMetric(row) }}</span>
@@ -552,14 +574,18 @@ onMounted(async () => {
   display: grid;
   gap: 0.12rem;
 }
-.heat-row__main strong {
-  color: #f7edd4;
-  font-size: 1.02rem;
-}
-.heat-row__name {
+.heat-row__code-line {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.heat-row__code-line strong {
+  color: #f7edd4;
+  font-size: 1.02rem;
+  flex-shrink: 0;
+}
+.heat-row__name {
   min-width: 0;
   color: rgba(247, 237, 212, 0.62);
   font-size: 0.86rem;

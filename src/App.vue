@@ -36,7 +36,6 @@ const {
   user,
   setToken,
   fetchCurrentUser,
-  logout,
   consumeOAuthCallbackFromUrl,
 } = useAuth()
 
@@ -45,21 +44,6 @@ const authStatus = ref('')
 function handleGoogleLogin() {
   const url = buildOAuthStartUrl('google')
   window.location.href = url
-}
-
-async function handleLogout() {
-  try {
-    // 登出後關閉技術分析全螢幕
-    if (chartFullscreen.value) {
-      document.exitFullscreen?.().catch?.(() => {})
-      chartFullscreen.value = false
-    }
-  } catch {
-    /* ignore */
-  }
-  await logout()
-  authStatus.value = '已登出'
-  statusText.value = '已登出，技術分析需重新登入後才能查看'
 }
 
 const stats = ref(null)
@@ -1127,21 +1111,8 @@ onUnmounted(() => {
             <span class="auth-name" :title="displayName">{{ displayName }}</span>
             <span class="plan-pill">{{ planLabel }}</span>
           </span>
-          <a
-            class="btn-auth subscribe"
-            href="https://www.quantgems.com/pricing"
-            target="_blank"
-            rel="noopener noreferrer"
-          >訂閱</a>
-          <button type="button" class="btn-auth ghost" @click="handleLogout">登出</button>
         </template>
         <template v-else>
-          <a
-            class="btn-auth subscribe"
-            href="https://www.quantgems.com/pricing"
-            target="_blank"
-            rel="noopener noreferrer"
-          >訂閱</a>
           <button type="button" class="btn-auth google" @click="handleGoogleLogin">
             <svg class="g-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -1796,24 +1767,6 @@ onUnmounted(() => {
 .btn-auth.google:hover {
   border-color: #4285F4;
   background: rgba(66, 133, 244, 0.12);
-}
-.btn-auth.ghost {
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--text-dim);
-}
-a.btn-auth {
-  text-decoration: none;
-}
-.btn-auth.subscribe {
-  background: rgba(212, 175, 110, 0.12);
-  border: 1px solid rgba(212, 175, 110, 0.55);
-  color: #f4e6c4;
-}
-.btn-auth.subscribe:hover {
-  border-color: #e8c98a;
-  background: rgba(212, 175, 110, 0.22);
-  color: #fff8e8;
 }
 .g-icon { width: 16px; height: 16px; }
 .auth-status {
