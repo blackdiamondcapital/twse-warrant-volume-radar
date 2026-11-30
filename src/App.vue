@@ -1305,7 +1305,7 @@ onUnmounted(() => {
             <span class="search-field__row">
               <span class="search-field__input">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+                <input v-model="searchWarrantQ" placeholder="輸入權證代號" @keyup.enter="onSearch" />
               </span>
               <button
                 type="button"
@@ -1320,7 +1320,7 @@ onUnmounted(() => {
             <span class="search-field__row">
               <span class="search-field__input">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+                <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱" @keyup.enter="onSearch" />
               </span>
               <button
                 type="button"
