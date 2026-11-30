@@ -1343,7 +1343,8 @@ onUnmounted(() => {
           <span class="search-card__head-main">
             <span class="step-num">02</span>
             <h3>基本搜尋</h3>
-            <span class="muted">（常用條件，可收合）</span>
+            <span class="muted search-card__muted-full">（常用條件，可收合）</span>
+            <span class="muted search-card__muted-short">（可收合）</span>
           </span>
           <span class="search-card__toggle">{{ basicSectionOpen ? '收合' : '展開' }} <i class="fas" :class="basicSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
         </button>
@@ -1423,8 +1424,9 @@ onUnmounted(() => {
         >
           <span class="search-card__head-main">
             <span class="step-num">03</span>
-            <h3>進階搜尋條件</h3>
-            <span class="muted">（更多篩選，可收合）</span>
+            <h3>進階搜尋</h3>
+            <span class="muted search-card__muted-full">（更多條件，可收合）</span>
+            <span class="muted search-card__muted-short">（可收合）</span>
           </span>
           <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
         </button>
@@ -2023,6 +2025,8 @@ onUnmounted(() => {
   text-align: left;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
 }
 .search-card__head--toggle[aria-expanded='true'] {
   margin-bottom: 0.85rem;
@@ -2032,7 +2036,21 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+}
+.search-card__head-main h3 {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.search-card__head-main .muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.search-card__muted-short {
+  display: none;
 }
 .search-card__toggle {
   color: #e8c98a;
@@ -3084,6 +3102,18 @@ onUnmounted(() => {
   }
   .search-page-head h2 {
     font-size: 1.28rem;
+  }
+  .search-card__head--toggle .search-card__muted-full {
+    display: none;
+  }
+  .search-card__head--toggle .search-card__muted-short {
+    display: inline;
+  }
+  .search-card__head h3 {
+    font-size: 0.98rem;
+  }
+  .search-card__head .muted {
+    font-size: 0.8rem;
   }
   .search-quick-grid {
     grid-template-columns: 1fr;
