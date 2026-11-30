@@ -246,14 +246,37 @@ const chartFullscreen = ref(false)
 const masterCarouselRows = ref([])
 const carouselIndex = ref(0)
 const carouselPlaying = ref(false)
+/** heat | screener | list — 用來在熱度切換權證／標的排行時同步輪播清單 */
+const carouselSource = ref('')
 const CAROUSEL_INTERVAL_MS = 8000
 let carouselTimer = null
 
 const masterCarouselEnabled = computed(() => masterCarouselRows.value.length > 1)
+const heatCarouselBarVisible = computed(
+  () => engineView.value === 'heat' && masterCarouselEnabled.value,
+)
 
 const carouselCurrentRow = computed(() =>
   masterCarouselRows.value[carouselIndex.value] || null,
 )
+
+const carouselLabelCode = computed(() => {
+  const row = carouselCurrentRow.value
+  if (!row) return ''
+  if (row._kind === 'underlying') {
+    return row._underlyingCode || row.underlying_code || row.warrant_code || ''
+  }
+  return row.warrant_code || ''
+})
+
+const carouselLabelName = computed(() => {
+  const row = carouselCurrentRow.value
+  if (!row) return ''
+  if (row._kind === 'underlying') {
+    return row._underlyingName || row.underlying_name || row.warrant_name || ''
+  }
+  return row.warrant_name || ''
+})
 
 function stopCarouselTimer() {
   if (carouselTimer) {
@@ -271,7 +294,7 @@ function startCarouselTimer() {
   }, CAROUSEL_INTERVAL_MS)
 }
 
-function applyCarouselList(list, selectedRow) {
+function applyCarouselList(list, selectedRow, source = '') {
   const seen = new Set()
   const next = []
   for (const row of list || []) {
@@ -282,21 +305,43 @@ function applyCarouselList(list, selectedRow) {
   }
   const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
   masterCarouselRows.value = next.slice(0, limit)
+  if (source) carouselSource.value = source
   const code = String(selectedRow?.warrant_code || '').trim()
   const idx = code
     ? masterCarouselRows.value.findIndex((r) => String(r?.warrant_code || '') === code)
     : -1
   carouselIndex.value = idx >= 0 ? idx : 0
+  if (masterCarouselRows.value.length <= 1) {
+    stopCarouselTimer()
+    carouselPlaying.value = false
+  } else if (carouselPlaying.value) {
+    startCarouselTimer()
+  }
 }
 
 function onWarrantListSelect(row, list) {
-  applyCarouselList(list, row)
+  const source = engineView.value === 'heat' ? 'heat' : 'list'
+  applyCarouselList(list, row, source)
   return selectWarrant(row)
+}
+
+function onHeatListChange(list) {
+  if (engineView.value !== 'heat') return
+  if (carouselSource.value !== 'heat') return
+  if (!masterCarouselRows.value.length) return
+  applyCarouselList(list, selected.value, 'heat')
+}
+
+function onHeatStartCarousel(list) {
+  if (!Array.isArray(list) || list.length < 2) return
+  applyCarouselList(list, list[0], 'heat')
+  return startMasterCarousel()
 }
 
 async function syncMasterCarouselRows() {
   stopCarouselTimer()
   carouselPlaying.value = false
+  carouselSource.value = 'screener'
 
   if (!masterTotal.value) {
     masterCarouselRows.value = []
@@ -479,6 +524,7 @@ async function loadMaster() {
       else {
         masterCarouselRows.value = []
         carouselIndex.value = 0
+        carouselSource.value = ''
         stopCarouselTimer()
         carouselPlaying.value = false
       }
@@ -870,13 +916,14 @@ function backToSearch() {
   carouselPlaying.value = false
   masterCarouselRows.value = []
   carouselIndex.value = 0
+  carouselSource.value = ''
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
   if (!showMasterResults.value || masterCarouselRows.value.length <= 1) {
-    applyCarouselList(masterRows.value, row)
+    applyCarouselList(masterRows.value, row, 'screener')
   }
   await selectWarrant(row)
 }
@@ -1202,7 +1249,37 @@ onUnmounted(() => {
       @select="onWarrantListSelect"
       @toggle-star="onToggleWatchlist"
       @status="statusText = $event"
+      @start-carousel="onHeatStartCarousel"
+      @list-change="onHeatListChange"
     />
+
+    <div v-if="heatCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
+      <div class="carousel-bar-main">
+        <span class="carousel-indicator">
+          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
+        </span>
+        <p v-if="carouselCurrentRow" class="carousel-current">
+          <span class="mono">{{ carouselLabelCode }}</span>
+          {{ carouselLabelName }}
+        </p>
+      </div>
+      <div class="carousel-btns">
+        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--play"
+          :class="{ active: carouselPlaying }"
+          @click="onCarouselToggle"
+        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
+        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
+        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
+          全螢幕圖
+        </button>
+        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
+          開始輪播
+        </button>
+      </div>
+    </div>
 
     <template v-if="engineView === 'search'">
     <section class="search-page">
@@ -1516,8 +1593,8 @@ onUnmounted(() => {
               輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
             </span>
             <p v-if="carouselCurrentRow" class="carousel-current">
-              <span class="mono">{{ carouselCurrentRow.warrant_code }}</span>
-              {{ carouselCurrentRow.warrant_name }}
+              <span class="mono">{{ carouselLabelCode }}</span>
+              {{ carouselLabelName }}
             </p>
           </div>
           <div class="carousel-btns">
