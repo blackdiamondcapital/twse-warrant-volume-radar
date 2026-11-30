@@ -210,14 +210,14 @@ const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.l
 const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking', 'watchlist']
 const PAGE_H1 = {
   heat: '台股權證篩選與當日成交熱度',
-  search: '台股權證搜尋：基本面條件篩選',
+  search: '權證搜尋',
   screener: '台股權證總覽：未到期認購認售',
   watchlist: '權證自選股',
   ranking: '權證報酬排行',
 }
 const PAGE_LEDE = {
   heat: '查詢台股認購／認售成交熱度，對照上市上櫃排行，找出當日市場焦點權證。',
-  search: '依標的、履約價、剩餘天數與基本面條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
+  search: '依標的、履約價、剩餘天數與成交條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
   screener: '瀏覽未到期台股權證列表，可切換認購／認售，並依漲跌、成交與剩餘天數排序。',
   watchlist: '集中追蹤關注的認購／認售，搭配技術分析圖表查看收盤與到期日。',
   ranking: '比較台股權證期間報酬，快速找出相對強弱的認購／認售標的。',
@@ -1288,11 +1288,6 @@ onUnmounted(() => {
 
     <template v-if="engineView === 'search'">
     <section class="search-page">
-      <div class="search-page-head">
-        <span class="search-page-head__icon" aria-hidden="true"><i class="fas fa-chart-bar"></i></span>
-        <h2>權證搜尋</h2>
-      </div>
-
       <div class="search-card panel">
         <div class="search-card__head">
           <span class="step-num">01</span>
@@ -1964,30 +1959,6 @@ onUnmounted(() => {
   gap: 0.85rem;
   margin-bottom: 1rem;
   animation: rise 1s ease both;
-}
-.search-page-head {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-.search-page-head__icon {
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #e8c98a;
-  background: radial-gradient(circle at 30% 20%, rgba(232, 201, 138, 0.28), rgba(8, 15, 28, 0.4));
-  border: 1px solid rgba(232, 201, 138, 0.32);
-  box-shadow: 0 0 18px rgba(212, 175, 110, 0.18);
-}
-.search-page-head h2 {
-  margin: 0;
-  font-size: 1.55rem;
-  font-weight: 700;
-  color: #f7edd4;
-  letter-spacing: 0.06em;
 }
 .search-card {
   padding: 0.95rem 1.05rem 1.05rem;
@@ -3110,9 +3081,6 @@ onUnmounted(() => {
   }
   .ta-chip-row .chip-label-short {
     display: inline;
-  }
-  .search-page-head h2 {
-    font-size: 1.28rem;
   }
   .search-card__head--toggle .search-card__muted-full {
     display: none;

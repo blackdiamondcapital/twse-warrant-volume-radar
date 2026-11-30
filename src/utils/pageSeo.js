@@ -22,7 +22,7 @@ const VIEW_SEO = {
     keywords: '權證熱度,權證成交排行,認購權證,認售權證,台股權證,QuantGems 權證引擎',
   },
   search: {
-    title: '權證搜尋｜基本面條件篩選台股認購認售｜QuantGems®',
+    title: '權證搜尋｜QuantGems® 權證引擎',
     description:
       '用標的代號、履約價、剩餘天數、收盤與成交條件搜尋台股權證。支援上市上櫃認購／認售。僅供研究參考。',
     keywords: '權證搜尋,權證篩選,履約價,剩餘天數,認購認售,QuantGems',
