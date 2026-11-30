@@ -442,10 +442,10 @@ onUnmounted(() => {
       </div>
 
       <div class="heat-summary">
-        <span v-if="listBusy">載入中…</span>
-        <span v-else>
+        <span v-if="listBusy" class="heat-summary__text">載入中…</span>
+        <span v-else class="heat-summary__text">
           共 {{ displayRows.length.toLocaleString() }} {{ board === 'underlying' ? '檔標的' : '檔' }}，依{{ metricLabel }}降冪
-          <template v-if="board === 'underlying'">（當日全量加總）</template>
+          <template v-if="board === 'underlying'"><span class="heat-summary__note">（當日全量加總）</span></template>
         </span>
         <div class="heat-summary__actions">
           <button
@@ -540,6 +540,28 @@ onUnmounted(() => {
             <span class="col-num col-total mono em">{{ fmtTurnover(row.turnover) }}</span>
             <span class="col-num col-lots mono">{{ fmtLots(row.volume) }}</span>
             <span class="col-ratio mono">{{ fmtRatio(row) }}</span>
+            <span class="heat-under__stats" aria-hidden="false">
+              <span class="heat-under__stat heat-under__stat--em">
+                <span class="heat-under__stat-lbl">總額</span>
+                <span class="heat-under__stat-val mono">{{ fmtTurnover(row.turnover) }}</span>
+              </span>
+              <span class="heat-under__stat">
+                <span class="heat-under__stat-lbl">購／售</span>
+                <span class="heat-under__stat-val mono">{{ fmtRatio(row) }}</span>
+              </span>
+              <span class="heat-under__stat heat-under__stat--call">
+                <span class="heat-under__stat-lbl">認購</span>
+                <span class="heat-under__stat-val mono">{{ fmtTurnover(row.call_turnover) }}</span>
+              </span>
+              <span class="heat-under__stat heat-under__stat--put">
+                <span class="heat-under__stat-lbl">認售</span>
+                <span class="heat-under__stat-val mono">{{ fmtTurnover(row.put_turnover) }}</span>
+              </span>
+              <span class="heat-under__stat heat-under__stat--span">
+                <span class="heat-under__stat-lbl">張數</span>
+                <span class="heat-under__stat-val mono">{{ fmtLots(row.volume) }}</span>
+              </span>
+            </span>
           </button>
 
           <div v-if="expandedCode === row._underlyingCode" class="heat-under__children">
@@ -720,6 +742,12 @@ onUnmounted(() => {
   color: rgba(247, 237, 212, 0.78);
   font-size: 0.92rem;
 }
+.heat-summary__text {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.45;
+}
+.heat-summary__note { color: rgba(232, 201, 138, 0.72); }
 .heat-summary__actions {
   display: inline-flex;
   align-items: center;
@@ -915,6 +943,7 @@ onUnmounted(() => {
   font-size: 0.92rem;
 }
 .heat-under__row .col-num.em { color: #f0d7a0; font-weight: 700; }
+.heat-under__stats { display: none; }
 .heat-under__children {
   padding: 0.15rem 0 0.45rem 0.85rem;
   border-bottom: 1px solid rgba(232, 201, 138, 0.1);
@@ -973,36 +1002,67 @@ onUnmounted(() => {
 @media (max-width: 900px) {
   .heat-under__head { display: none; }
   .heat-under__row {
-    grid-template-columns: 2.2rem 3.6rem minmax(0, 1fr);
+    grid-template-columns: 2.1rem 4.2rem minmax(0, 1fr);
     grid-template-areas:
       "rank code name"
-      "rank call put"
-      "rank total lots"
-      "rank ratio ratio";
-    gap: 0.18rem 0.4rem;
-    padding: 0.55rem 0.05rem 0.62rem;
+      "stats stats stats";
+    gap: 0.28rem 0.45rem;
+    padding: 0.72rem 0.08rem 0.78rem;
+    align-items: start;
   }
-  .heat-under__row .col-rank { grid-area: rank; align-self: start; padding-top: 0.1rem; }
-  .heat-under__row .col-code { grid-area: code; }
-  .heat-under__row .col-name { grid-area: name; }
+  .heat-under__row .col-rank { grid-area: rank; padding-top: 0.12rem; }
+  .heat-under__row .col-code { grid-area: code; font-size: 1.05rem; padding-top: 0.08rem; }
+  .heat-under__row .col-name {
+    grid-area: name;
+    flex-wrap: wrap;
+    row-gap: 0.12rem;
+  }
   .heat-under__row .col-call,
   .heat-under__row .col-put,
   .heat-under__row .col-total,
   .heat-under__row .col-lots,
   .heat-under__row .col-ratio {
-    font-size: 0.78rem;
-    color: rgba(247, 237, 212, 0.62);
+    display: none;
   }
-  .heat-under__row .col-call::before { content: "購 "; color: rgba(248, 113, 113, 0.85); }
-  .heat-under__row .col-put::before { content: "售 "; color: rgba(74, 222, 128, 0.85); }
-  .heat-under__row .col-total::before { content: "總額 "; color: rgba(232, 201, 138, 0.75); }
-  .heat-under__row .col-lots::before { content: "張數 "; color: rgba(232, 201, 138, 0.75); }
-  .heat-under__row .col-ratio::before { content: "購售 "; color: rgba(232, 201, 138, 0.75); }
-  .heat-under__row .col-call { grid-area: call; text-align: left; }
-  .heat-under__row .col-put { grid-area: put; text-align: left; }
-  .heat-under__row .col-total { grid-area: total; text-align: left; }
-  .heat-under__row .col-lots { grid-area: lots; text-align: left; }
-  .heat-under__row .col-ratio { grid-area: ratio; text-align: left; }
+  .heat-under__stats {
+    grid-area: stats;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.38rem 0.7rem;
+    padding: 0.42rem 0.45rem 0.48rem;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid rgba(232, 201, 138, 0.1);
+  }
+  .heat-under__stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .heat-under__stat--span { grid-column: 1 / -1; }
+  .heat-under__stat-lbl {
+    flex-shrink: 0;
+    color: rgba(232, 201, 138, 0.68);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .heat-under__stat-val {
+    min-width: 0;
+    text-align: right;
+    color: rgba(247, 237, 212, 0.88);
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .heat-under__stat--em .heat-under__stat-val {
+    color: #f0d7a0;
+    font-weight: 800;
+    font-size: 0.98rem;
+  }
+  .heat-under__stat--call .heat-under__stat-lbl { color: rgba(248, 113, 113, 0.9); }
+  .heat-under__stat--put .heat-under__stat-lbl { color: rgba(74, 222, 128, 0.9); }
   .heat-under__children { padding-left: 0.35rem; }
   .heat-under__child-head,
   .heat-under__child {
@@ -1020,6 +1080,12 @@ onUnmounted(() => {
   }
   .heat-row { grid-template-columns: 1.3rem 2.4rem minmax(0, 1fr) 6.4rem; }
   .heat-row__metric { font-size: 0.92rem; }
-  .heat-summary { font-size: 0.84rem; gap: 0.45rem; }
+  .heat-summary {
+    flex-direction: column;
+    align-items: stretch;
+    font-size: 0.84rem;
+    gap: 0.4rem;
+  }
+  .heat-summary__actions { justify-content: flex-end; }
 }
 </style>
