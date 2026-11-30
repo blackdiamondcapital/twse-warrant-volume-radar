@@ -1300,7 +1300,18 @@ onUnmounted(() => {
             <span class="search-field__row">
               <span class="search-field__input">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <input v-model="searchWarrantQ" placeholder="輸入權證代號" @keyup.enter="onSearch" />
+                <input
+                  v-model="searchWarrantQ"
+                  type="text"
+                  inputmode="text"
+                  enterkeyhint="search"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="輸入權證代號"
+                  @keyup.enter="onSearch"
+                />
               </span>
               <button
                 type="button"
@@ -1315,7 +1326,18 @@ onUnmounted(() => {
             <span class="search-field__row">
               <span class="search-field__input">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱" @keyup.enter="onSearch" />
+                <input
+                  v-model="searchUnderlyingQ"
+                  type="text"
+                  inputmode="search"
+                  enterkeyhint="search"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="輸入股票代號或名稱"
+                  @keyup.enter="onSearch"
+                />
               </span>
               <button
                 type="button"
@@ -2087,6 +2109,12 @@ onUnmounted(() => {
   box-shadow: none;
   min-width: 0;
   width: 100%;
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: manipulation;
 }
 .search-field__btn {
   flex-shrink: 0;
