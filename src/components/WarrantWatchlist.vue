@@ -200,7 +200,7 @@ onMounted(loadRows)
               v-for="row in rows"
               :key="`${row.market}-${row.warrant_code}`"
               :class="{ selected: selectedCode === row.warrant_code }"
-              @click="emit('select', row)"
+              @click="emit('select', row, rows)"
             >
               <td class="star-cell">
                 <button type="button" class="star-btn is-on" title="移出自選" @click.stop="removeCode(row.warrant_code)">★</button>

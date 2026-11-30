@@ -265,9 +265,7 @@ const carouselPlaying = ref(false)
 const CAROUSEL_INTERVAL_MS = 8000
 let carouselTimer = null
 
-const masterCarouselEnabled = computed(() =>
-  showMasterResults.value && masterCarouselRows.value.length > 1,
-)
+const masterCarouselEnabled = computed(() => masterCarouselRows.value.length > 1)
 
 const carouselCurrentRow = computed(() =>
   masterCarouselRows.value[carouselIndex.value] || null,
@@ -282,10 +280,34 @@ function stopCarouselTimer() {
 
 function startCarouselTimer() {
   stopCarouselTimer()
+  if (!carouselPlaying.value) return
   if (masterCarouselRows.value.length <= 1) return
   carouselTimer = setInterval(() => {
     void goCarouselIndex(carouselIndex.value + 1, { openChart: chartFullscreen.value })
   }, CAROUSEL_INTERVAL_MS)
+}
+
+function applyCarouselList(list, selectedRow) {
+  const seen = new Set()
+  const next = []
+  for (const row of list || []) {
+    const code = String(row?.warrant_code || '').trim()
+    if (!code || seen.has(code)) continue
+    seen.add(code)
+    next.push(row)
+  }
+  const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
+  masterCarouselRows.value = next.slice(0, limit)
+  const code = String(selectedRow?.warrant_code || '').trim()
+  const idx = code
+    ? masterCarouselRows.value.findIndex((r) => String(r?.warrant_code || '') === code)
+    : -1
+  carouselIndex.value = idx >= 0 ? idx : 0
+}
+
+function onWarrantListSelect(row, list) {
+  applyCarouselList(list, row)
+  return selectWarrant(row)
 }
 
 async function syncMasterCarouselRows() {
@@ -760,10 +782,15 @@ async function selectWarrant(row, { openChart = true } = {}) {
 
 function onChartFullscreenChange(active) {
   chartFullscreen.value = !!active
-  if (!active) {
-    stopCarouselTimer()
-    carouselPlaying.value = false
+  if (active) {
+    if (masterCarouselEnabled.value) {
+      carouselPlaying.value = true
+      startCarouselTimer()
+    }
+    return
   }
+  stopCarouselTimer()
+  carouselPlaying.value = false
 }
 
 function openTechChart() {
@@ -864,6 +891,9 @@ function backToSearch() {
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
+  if (!showMasterResults.value || masterCarouselRows.value.length <= 1) {
+    applyCarouselList(masterRows.value, row)
+  }
   await selectWarrant(row)
 }
 
@@ -1198,7 +1228,7 @@ onUnmounted(() => {
       v-if="engineView === 'heat'"
       :selected-code="selected?.warrant_code || ''"
       :starred-codes="watchlistCodes"
-      @select="selectWarrant"
+      @select="onWarrantListSelect"
       @toggle-star="onToggleWatchlist"
       @status="statusText = $event"
     />
@@ -1544,7 +1574,7 @@ onUnmounted(() => {
       :user="user"
       :codes="watchlistCodes"
       :selected-code="selected?.warrant_code || ''"
-      @select="selectWarrant"
+      @select="onWarrantListSelect"
       @changed="watchlistTick += 1"
     />
 
@@ -1552,7 +1582,7 @@ onUnmounted(() => {
       v-if="engineView === 'ranking'"
       :selected-code="selected?.warrant_code || ''"
       :starred-codes="watchlistCodes"
-      @select="selectWarrant"
+      @select="onWarrantListSelect"
       @toggle-star="onToggleWatchlist"
     />
 

@@ -183,7 +183,7 @@ function rowKey(row) {
 }
 
 function onSelect(row) {
-  emit('select', row)
+  emit('select', row, displayRows.value)
 }
 
 async function onExport() {

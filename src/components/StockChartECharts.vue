@@ -3647,6 +3647,13 @@ function scrollFrequencyControlsToStart() {
   el.scrollLeft = 0
 }
 
+let carouselNativeRecoverUntil = 0
+watch(() => props.symbol, () => {
+  if (isFullscreen.value && props.carouselEnabled && props.carouselLength > 1) {
+    carouselNativeRecoverUntil = Date.now() + 2000
+  }
+})
+
 watch(isFullscreen, (value) => {
   if (!props.fsSuppressHostSync) {
     emit('fullscreen-change', !!value)
@@ -4318,11 +4325,11 @@ function updateUseMobileKlineDropdown() {
   }
 }
 
-/** Narrow screens: hide carousel toolbar for weighted index only (1/1 bar overlaps subplots). Mobile (≤768px): hide carousel while chart control panel is open. */
+/** Narrow screens: hide carousel toolbar for weighted index only (1/1 bar overlaps subplots). Mobile (≤768px): hide carousel while chart control panel is open. 權證引擎全螢幕固定顯示。 */
 const showFullscreenCarouselControls = computed(() => {
   if (!props.carouselEnabled || !isFullscreen.value) return false
   if (isMobileMaHmaExclusiveMode() && isTwiiChartSymbol(props.symbol)) return false
-  if (useMobileKlineDropdown.value && controlPanelOpen.value) return false
+  if (!isWarrantRadar.value && useMobileKlineDropdown.value && controlPanelOpen.value) return false
   return true
 })
 
@@ -11930,6 +11937,17 @@ onMounted(async () => {
     } else if (nativeFullscreenActive.value && isFullscreen.value) {
       // Native fullscreen exited while chart was in fullscreen mode
       nativeFullscreenActive.value = false
+      if (props.carouselEnabled && props.carouselLength > 1 && Date.now() < carouselNativeRecoverUntil) {
+        const el = rootEl.value
+        if (el) applyCssFullscreen(el)
+        isFullscreen.value = true
+        nextTick(() => {
+          try { syncFullscreenChartViewportLayout('carousel-native-fs-recover') } catch (_) {}
+          try { safeResize() } catch (_) {}
+        })
+        updateFullscreenKeyListener()
+        return
+      }
       isFullscreen.value = false
       controlPanelOpen.value = false
       persistControlPanelOpenState()
@@ -12530,41 +12548,6 @@ onUnmounted(() => {
               <i class="fas fa-cog"></i>
             </button>
           </div>
-          <div
-            v-if="showFullscreenCarouselControls"
-            class="fullscreen-carousel-controls"
-          >
-            <span class="carousel-indicator">
-              輪播 {{ Math.min(props.carouselIndex + 1, props.carouselLength) }} / {{ props.carouselLength }}
-            </span>
-            <div class="carousel-buttons">
-              <button
-                class="carousel-btn"
-                :disabled="!canNavigateCarousel"
-                @click.stop="emit('carousel-prev')"
-                title="上一檔"
-              >
-                <i class="fas fa-chevron-left"></i>
-              </button>
-              <button
-                class="carousel-btn carousel-btn--toggle"
-                :class="{ 'carousel-btn--active': props.carouselPlaying }"
-                :disabled="props.carouselLength <= 1"
-                @click.stop="emit('carousel-toggle')"
-                title="播放 / 暫停輪播"
-              >
-                <i :class="props.carouselPlaying ? 'fas fa-pause' : 'fas fa-play'"></i>
-              </button>
-              <button
-                class="carousel-btn"
-                :disabled="!canNavigateCarousel"
-                @click.stop="emit('carousel-next')"
-                title="下一檔"
-              >
-                <i class="fas fa-chevron-right"></i>
-              </button>
-            </div>
-          </div>
         </div>
         </div>
         <button
@@ -12670,6 +12653,47 @@ onUnmounted(() => {
         </div>
       </template>
 
+    </div>
+
+    <div
+      v-if="showFullscreenCarouselControls"
+      class="fullscreen-carousel-controls fullscreen-carousel-controls--dock"
+      @click.stop
+      @pointerdown.stop
+    >
+      <span class="carousel-indicator">
+        輪播 {{ Math.min(props.carouselIndex + 1, props.carouselLength) }} / {{ props.carouselLength }}
+      </span>
+      <div class="carousel-buttons">
+        <button
+          type="button"
+          class="carousel-btn"
+          :disabled="!canNavigateCarousel"
+          @click.stop="emit('carousel-prev')"
+          title="上一檔"
+        >
+          <i class="fas fa-chevron-left"></i>
+        </button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--toggle"
+          :class="{ 'carousel-btn--active': props.carouselPlaying }"
+          :disabled="props.carouselLength <= 1"
+          @click.stop="emit('carousel-toggle')"
+          :title="props.carouselPlaying ? '暫停輪播' : '播放輪播'"
+        >
+          <i :class="props.carouselPlaying ? 'fas fa-pause' : 'fas fa-play'"></i>
+        </button>
+        <button
+          type="button"
+          class="carousel-btn"
+          :disabled="!canNavigateCarousel"
+          @click.stop="emit('carousel-next')"
+          title="下一檔"
+        >
+          <i class="fas fa-chevron-right"></i>
+        </button>
+      </div>
     </div>
 
     <!-- 權證基本資料：全螢幕內垂直面板（需在 fullscreen 元素內） -->
@@ -15189,6 +15213,15 @@ onUnmounted(() => {
   border: 1px solid rgba(37, 99, 235, 0.28);
 }
 
+.fullscreen-carousel-controls--dock {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5200;
+  pointer-events: auto;
+}
+
 .fullscreen-carousel-controls--inline {
   margin-left: 12px;
 }
@@ -15241,6 +15274,12 @@ onUnmounted(() => {
   box-shadow: inset 0 0 0 1px rgba(7, 16, 34, 0.65);
 }
 
+.fullscreen-carousel-controls .carousel-btn--toggle i {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .fullscreen-carousel-controls .carousel-btn--toggle::before {
   content: '';
   position: absolute;
@@ -15249,6 +15288,7 @@ onUnmounted(() => {
   background: rgba(7, 18, 40, 0.76);
   border: 1px solid rgba(147, 197, 253, 0.2);
   transition: all 0.25s ease;
+  pointer-events: none;
 }
 
 .fullscreen-carousel-controls .carousel-btn--toggle::after {
@@ -15259,6 +15299,7 @@ onUnmounted(() => {
   background: rgba(15, 118, 190, 0.4);
   opacity: 0;
   transition: opacity 0.2s ease;
+  pointer-events: none;
 }
 
 .fullscreen-carousel-controls .carousel-btn--active {

@@ -283,7 +283,7 @@ onMounted(async () => {
           type="button"
           class="ret-row"
           :class="{ 'is-selected': selectedCode === row.warrant_code }"
-          @click="emit('select', row)"
+          @click="emit('select', row, filteredRows)"
         >
           <span class="ret-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="ret-row__rank" :class="`is-rank-${row._displayRank}`">
