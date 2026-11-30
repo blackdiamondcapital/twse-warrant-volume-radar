@@ -433,19 +433,23 @@ onMounted(async () => {
 }
 .heat-date {
   display: inline-flex;
-  max-width: 11.5rem;
+  align-items: center;
+  max-width: 12.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 201, 138, 0.95);
+  background: linear-gradient(180deg, #f0d7a0, #c49a52);
+  box-shadow: 0 6px 16px rgba(212, 175, 110, 0.22);
 }
 .heat-date select {
   appearance: none;
   width: 100%;
   padding: 0.38rem 2rem 0.38rem 0.9rem;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid rgba(232, 201, 138, 0.9);
   color: #1a140c;
   font-weight: 800;
   font-size: 0.95rem;
-  background:
-    linear-gradient(180deg, #f0d7a0, #c49a52)
+  background: transparent
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%231a140c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E")
     no-repeat right 0.85rem center;
   cursor: pointer;
@@ -507,6 +511,7 @@ onMounted(async () => {
   padding: 0.55rem 0.2rem 0.7rem 2.15rem;
   color: rgba(247, 237, 212, 0.62);
   font-size: 0.88rem;
+  white-space: nowrap;
   border-bottom: 1px solid rgba(232, 201, 138, 0.12);
 }
 .heat-table__head span:last-child {
@@ -558,6 +563,9 @@ onMounted(async () => {
   min-width: 0;
   color: rgba(247, 237, 212, 0.62);
   font-size: 0.86rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tag {
   display: inline-flex;
@@ -588,9 +596,12 @@ onMounted(async () => {
 @media (max-width: 720px) {
   .heat-card { padding: 0.9rem 0.8rem 1rem; }
   .heat-filter { grid-template-columns: 2.6rem minmax(0, 1fr); }
-  .heat-table__head,
+  .heat-table__head {
+    grid-template-columns: 3.6rem minmax(0, 1fr) 6.6rem;
+    padding-left: 1.9rem;
+    font-size: 0.78rem;
+  }
   .heat-row { grid-template-columns: 1.3rem 2.4rem minmax(0, 1fr) 6.4rem; }
-  .heat-table__head { padding-left: 1.9rem; }
   .heat-row__metric { font-size: 0.92rem; }
 }
 </style>
