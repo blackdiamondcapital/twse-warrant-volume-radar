@@ -22,7 +22,7 @@ import { exportMasterToExcel, fetchMasterRowsUpTo } from './utils/exportMasterEx
 import { exportHeatToExcel } from './utils/exportHeatExcel.js'
 import { excelDownloadStatus } from './utils/downloadExcel.js'
 import { buildMasterSearchParams } from './utils/masterSearchParams.js'
-import { filterMasterRowsByQuery, isCodeLikeMasterQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
+import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
 import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
 import { readWarrantWatchlist, toggleWarrantWatchlist } from './utils/warrantWatchlist.js'
@@ -207,8 +207,18 @@ const masterExportIncludeIndex = ref(false)
 const heatSectionOpen = ref(true)
 /** 當日熱度：日期 chip 預設收合，避免大量交易日換行佔滿版面 */
 const heatDatesOpen = ref(false)
-/** 權證搜尋：基本面條件預設展開，可收合以騰出版面 */
-const fundSectionOpen = ref(true)
+/** 權證搜尋：進階條件預設收合 */
+const advSectionOpen = ref(false)
+const searchWarrantQ = ref('')
+const searchUnderlyingQ = ref('')
+const DAYS_PRESETS = [
+  { key: 'none', label: '不限', max: null },
+  { key: '7', label: '7日內', max: 7 },
+  { key: '30', label: '30日內', max: 30 },
+  { key: '90', label: '90日內', max: 90 },
+  { key: '180', label: '半年內', max: 180 },
+  { key: 'custom', label: '自訂天數', max: 'custom' },
+]
 const exportingHeat = ref(false)
 /** 站內選單：heat／search／screener／watchlist／ranking 皆為權證引擎功能 */
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
@@ -772,6 +782,7 @@ function setEngineView(view) {
   if (!ENGINE_VIEWS.includes(view)) return
   engineView.value = view
   window.scrollTo({ top: 0, behavior: 'smooth' })
+  if (view === 'search') syncSearchBoxesFromQ()
   if (view === 'screener' && !showMasterResults.value && masterScreenerOpen.value) {
     loadMaster()
   }
@@ -798,7 +809,39 @@ function onToggleWatchlist(row) {
   watchlistTick.value += 1
 }
 
+function applySearchBoxesToFilters() {
+  const warrant = String(searchWarrantQ.value || '').trim()
+  const underlying = String(searchUnderlyingQ.value || '').trim()
+  filters.q = warrant || underlying
+}
+
+function syncSearchBoxesFromQ() {
+  const q = String(filters.q || '').trim()
+  if (!q) {
+    searchWarrantQ.value = ''
+    searchUnderlyingQ.value = ''
+    return
+  }
+  if (isWarrantCodeQuery(q)) {
+    searchWarrantQ.value = q
+    searchUnderlyingQ.value = ''
+  } else {
+    searchWarrantQ.value = ''
+    searchUnderlyingQ.value = q
+  }
+}
+
+const daysPresetKey = computed(() => {
+  if (filters.daysMin === '' && filters.daysMax === '') return 'none'
+  if (filters.daysMin === '0' && filters.daysMax === '7') return '7'
+  if (filters.daysMin === '0' && filters.daysMax === '30') return '30'
+  if (filters.daysMin === '0' && filters.daysMax === '90') return '90'
+  if (filters.daysMin === '0' && filters.daysMax === '180') return '180'
+  return 'custom'
+})
+
 async function onSearch() {
+  applySearchBoxesToFilters()
   filters.page = 1
   masterScreenerOpen.value = true
   engineView.value = 'screener'
@@ -811,6 +854,7 @@ async function onSearch() {
 function backToSearch() {
   showMasterResults.value = false
   engineView.value = 'search'
+  syncSearchBoxesFromQ()
   stopCarouselTimer()
   carouselPlaying.value = false
   masterCarouselRows.value = []
@@ -891,8 +935,8 @@ function toggleHeatSection() {
   heatSectionOpen.value = !heatSectionOpen.value
 }
 
-function toggleFundSection() {
-  fundSectionOpen.value = !fundSectionOpen.value
+function toggleAdvSection() {
+  advSectionOpen.value = !advSectionOpen.value
 }
 
 async function onExportHeat() {
@@ -923,12 +967,26 @@ function setMasterMarket(market) {
   filters.market = market
 }
 
-function setDaysPreset(maxDays) {
+function setDaysPreset(key) {
+  if (key === 'custom') {
+    advSectionOpen.value = true
+    if (filters.daysMin === '' && filters.daysMax === '') filters.daysMin = '0'
+    return
+  }
+  if (key === 'none' || key == null) {
+    filters.daysMin = ''
+    filters.daysMax = ''
+    return
+  }
   filters.daysMin = '0'
-  filters.daysMax = maxDays == null ? '' : String(maxDays)
+  filters.daysMax = String(key)
 }
 
 function clearFundamentalFilters() {
+  searchWarrantQ.value = ''
+  searchUnderlyingQ.value = ''
+  filters.q = ''
+  filters.type = ''
   filters.market = 'both'
   filters.expiryFrom = ''
   filters.expiryTo = ''
@@ -997,6 +1055,7 @@ onMounted(async () => {
 
   await Promise.all([loadStats(), loadDates()])
   await loadRankings()
+  if (engineView.value === 'search') syncSearchBoxesFromQ()
   if (engineView.value === 'screener' && masterScreenerOpen.value && !showMasterResults.value) {
     await loadMaster()
   }
@@ -1102,7 +1161,7 @@ onUnmounted(() => {
       </div>
     </nav>
 
-    <template v-if="engineView === 'heat' || engineView === 'search' || engineView === 'watchlist' || engineView === 'ranking' || (engineView === 'screener' && !showMasterResults)">
+    <template v-if="engineView === 'heat' || engineView === 'watchlist' || engineView === 'ranking' || (engineView === 'screener' && !showMasterResults)">
     <header class="hero">
       <div class="page-title">
         <h1>{{ pageH1 }}</h1>
@@ -1223,139 +1282,186 @@ onUnmounted(() => {
     </section>
 
     <template v-if="engineView === 'search'">
-    <section class="search-bar panel">
+    <section class="search-page">
       <div class="search-page-head">
-        <i class="fas fa-search" aria-hidden="true"></i>
+        <span class="search-page-head__icon" aria-hidden="true"><i class="fas fa-chart-bar"></i></span>
         <h2>權證搜尋</h2>
-        <span class="muted">依代號與基本面條件篩選權證</span>
       </div>
-      <div class="search-main">
-        <div class="step-head">
+
+      <div class="search-card panel">
+        <div class="search-card__head">
           <span class="step-num">01</span>
-          <h3>搜尋標的</h3>
+          <h3>快速搜尋</h3>
+          <span class="muted">（可直接查詢單一權證或標的股票）</span>
         </div>
-        <label>股票代號／權證代號／名稱</label>
-        <input
-          v-model="filters.q"
-          placeholder="標的 4 碼：2330、5274｜權證：703349、03002T｜名稱：金像電"
-          @keyup.enter="onSearch"
-        />
-        <div class="type-toggle ranking-type-toggle">
-          <div class="btns">
-            <button type="button" class="ranking-type-chip" :class="{ active: filters.type === '' }" @click="setMasterType('')">全部</button>
-            <button type="button" class="ranking-type-chip" :class="{ active: filters.type === '認購' }" @click="setMasterType('認購')">認購</button>
-            <button type="button" class="ranking-type-chip" :class="{ active: filters.type === '認售' }" @click="setMasterType('認售')">認售</button>
-          </div>
+        <div class="search-quick-grid">
+          <label class="search-field">
+            <span>權證代號 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
+            <span class="search-field__input">
+              <i class="fas fa-search" aria-hidden="true"></i>
+              <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+            </span>
+          </label>
+          <label class="search-field">
+            <span>標的股票代號／名稱 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
+            <span class="search-field__input">
+              <i class="fas fa-search" aria-hidden="true"></i>
+              <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+            </span>
+          </label>
         </div>
       </div>
 
-      <div class="fund-block" :class="{ 'is-collapsed': !fundSectionOpen }">
-        <button
-          type="button"
-          class="fund-head step-head toggle"
-          :aria-expanded="fundSectionOpen"
-          :aria-label="fundSectionOpen ? '收合基本面' : '展開基本面'"
-          @click="toggleFundSection"
-        >
-          <span class="fund-head-main">
-            <span class="step-num">02</span>
-            <span class="fund-title">基本面</span>
-            <span class="muted">履約價、剩餘天數、量價與到期日</span>
-          </span>
-          <span class="chev" aria-hidden="true">
-            <span class="chev-label">{{ fundSectionOpen ? '收合' : '展開' }}</span>
-            <span class="chev-icon">{{ fundSectionOpen ? '▾' : '▸' }}</span>
-          </span>
-        </button>
-        <div v-show="fundSectionOpen" class="fund-grid">
-          <div class="fund-chip-row">
-            <span class="heat-row-label">市場</span>
+      <div class="search-card panel">
+        <div class="search-card__head">
+          <span class="step-num">02</span>
+          <h3>基本搜尋</h3>
+          <span class="muted">（常用條件）</span>
+        </div>
+        <div class="search-basic">
+          <div class="search-chip-row">
+            <span class="search-chip-label">權證類型</span>
+            <div class="chip-btns ranking-type-toggle">
+              <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '' }" @click="setMasterType('')">全部</button>
+              <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認購' }" @click="setMasterType('認購')">認購</button>
+              <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認售' }" @click="setMasterType('認售')">認售</button>
+            </div>
+          </div>
+          <div class="search-chip-row">
+            <span class="search-chip-label">市場</span>
             <div class="chip-btns ranking-period-toggle">
               <button type="button" class="chip-btn period-chip" :class="{ active: filters.market === 'both' }" @click="setMasterMarket('both')">全市場</button>
               <button type="button" class="chip-btn period-chip" :class="{ active: filters.market === 'twse' }" @click="setMasterMarket('twse')">上市</button>
               <button type="button" class="chip-btn period-chip" :class="{ active: filters.market === 'tpex' }" @click="setMasterMarket('tpex')">上櫃</button>
             </div>
           </div>
-          <div class="fund-chip-row">
-            <span class="heat-row-label">剩餘</span>
+          <div class="search-chip-row">
+            <span class="search-chip-label">剩餘天數</span>
             <div class="chip-btns ranking-period-toggle">
-              <button type="button" class="chip-btn period-chip" :class="{ active: filters.daysMin === '0' && filters.daysMax === '7' }" @click="setDaysPreset(7)">7 日內</button>
-              <button type="button" class="chip-btn period-chip" :class="{ active: filters.daysMin === '0' && filters.daysMax === '30' }" @click="setDaysPreset(30)">30 日內</button>
-              <button type="button" class="chip-btn period-chip" :class="{ active: filters.daysMin === '0' && filters.daysMax === '90' }" @click="setDaysPreset(90)">90 日內</button>
-              <button type="button" class="chip-btn period-chip" :class="{ active: filters.daysMin === '0' && filters.daysMax === '180' }" @click="setDaysPreset(180)">半年內</button>
+              <button
+                v-for="item in DAYS_PRESETS"
+                :key="item.key"
+                type="button"
+                class="chip-btn period-chip"
+                :class="{ active: daysPresetKey === item.key }"
+                @click="setDaysPreset(item.key)"
+              >
+                <i v-if="item.key === 'custom'" class="far fa-calendar-alt" aria-hidden="true"></i>
+                {{ item.label }}
+              </button>
             </div>
           </div>
-          <div class="range-field">
-            <label>收盤</label>
-            <input v-model="filters.closeMin" type="number" step="any" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.closeMax" type="number" step="any" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--pct">
-            <label>漲跌幅%</label>
-            <input v-model="filters.changePctMin" type="number" step="any" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.changePctMax" type="number" step="any" placeholder="高" />
-          </div>
-          <div class="range-field range-field--volume">
-            <label>成交量</label>
-            <input v-model="filters.volumeMin" type="number" step="1" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.volumeMax" type="number" step="1" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--turnover">
-            <label>成交金額</label>
-            <input v-model="filters.turnoverMin" type="number" step="1" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.turnoverMax" type="number" step="1" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--exercise">
-            <label>履約價</label>
-            <input v-model="filters.exerciseMin" type="number" step="any" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.exerciseMax" type="number" step="any" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--ratio">
-            <label>行使比例</label>
-            <input v-model="filters.ratioMin" type="number" step="any" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.ratioMax" type="number" step="any" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--issuance">
-            <label>發行量</label>
-            <input v-model="filters.issuanceMin" type="number" step="1" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.issuanceMax" type="number" step="1" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--days">
-            <label>剩餘天數</label>
-            <input v-model="filters.daysMin" type="number" step="1" min="0" placeholder="低" />
-            <span class="sep">–</span>
-            <input v-model="filters.daysMax" type="number" step="1" min="0" placeholder="高" />
-          </div>
-          <div class="range-field range-field--date">
-            <label>到期日</label>
-            <input v-model="filters.expiryFrom" type="date" />
-            <span class="sep">–</span>
-            <input v-model="filters.expiryTo" type="date" />
+          <div class="search-range-table">
+            <div class="search-range-table__head">
+              <span>條件項目</span>
+              <span>最低值（含）</span>
+              <span>最高值（含）</span>
+            </div>
+            <div class="search-range-table__row">
+              <span>收盤價（元）</span>
+              <input v-model="filters.closeMin" type="number" step="any" min="0" placeholder="不限" />
+              <span class="search-range-table__dash">—</span>
+              <input v-model="filters.closeMax" type="number" step="any" min="0" placeholder="不限" />
+            </div>
+            <div class="search-range-table__row">
+              <span>漲跌幅（%）</span>
+              <input v-model="filters.changePctMin" type="number" step="any" placeholder="不限" />
+              <span class="search-range-table__dash">—</span>
+              <input v-model="filters.changePctMax" type="number" step="any" placeholder="不限" />
+            </div>
+            <div class="search-range-table__row">
+              <span>成交量（張）</span>
+              <input v-model="filters.volumeMin" type="number" step="1" min="0" placeholder="不限" />
+              <span class="search-range-table__dash">—</span>
+              <input v-model="filters.volumeMax" type="number" step="1" min="0" placeholder="不限" />
+            </div>
+            <div class="search-range-table__row">
+              <span>成交金額（萬元）</span>
+              <input v-model="filters.turnoverMin" type="number" step="1" min="0" placeholder="不限" />
+              <span class="search-range-table__dash">—</span>
+              <input v-model="filters.turnoverMax" type="number" step="1" min="0" placeholder="不限" />
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="actions">
-        <button type="button" class="primary" :disabled="loadingMaster" @click="onSearch">
+      <div class="search-card panel search-card--adv">
+        <button
+          type="button"
+          class="search-card__head search-card__head--toggle"
+          :aria-expanded="advSectionOpen"
+          @click="toggleAdvSection"
+        >
+          <span class="search-card__head-main">
+            <span class="step-num step-num--icon" aria-hidden="true"><i class="fas fa-cog"></i></span>
+            <h3>03 進階搜尋條件</h3>
+            <span class="muted">（更多篩選，預設收合）</span>
+          </span>
+          <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
+        </button>
+        <div v-show="advSectionOpen" class="search-adv-grid">
+          <label class="search-adv-item">
+            <span>履約價（元）</span>
+            <span class="search-adv-range">
+              <input v-model="filters.exerciseMin" type="number" step="any" min="0" placeholder="不限" />
+              <i>—</i>
+              <input v-model="filters.exerciseMax" type="number" step="any" min="0" placeholder="不限" />
+            </span>
+          </label>
+          <label class="search-adv-item">
+            <span>行使比例</span>
+            <span class="search-adv-range">
+              <input v-model="filters.ratioMin" type="number" step="any" min="0" placeholder="不限" />
+              <i>—</i>
+              <input v-model="filters.ratioMax" type="number" step="any" min="0" placeholder="不限" />
+            </span>
+          </label>
+          <label class="search-adv-item">
+            <span>發行量（張）</span>
+            <span class="search-adv-range">
+              <input v-model="filters.issuanceMin" type="number" step="1" min="0" placeholder="不限" />
+              <i>—</i>
+              <input v-model="filters.issuanceMax" type="number" step="1" min="0" placeholder="不限" />
+            </span>
+          </label>
+          <label class="search-adv-item">
+            <span>剩餘天數（自訂）</span>
+            <span class="search-adv-range">
+              <input v-model="filters.daysMin" type="number" step="1" min="0" placeholder="不限" />
+              <i>—</i>
+              <input v-model="filters.daysMax" type="number" step="1" min="0" placeholder="不限" />
+            </span>
+          </label>
+          <label class="search-adv-item search-adv-item--dates">
+            <span>到期日區間</span>
+            <span class="search-adv-range">
+              <input v-model="filters.expiryFrom" type="date" aria-label="開始日期" />
+              <i>—</i>
+              <input v-model="filters.expiryTo" type="date" aria-label="結束日期" />
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="search-actions">
+        <button type="button" class="primary search-actions__search" :disabled="loadingMaster" @click="onSearch">
+          <i class="fas fa-search" aria-hidden="true"></i>
           {{ loadingMaster ? '搜尋中…' : '搜尋權證' }}
         </button>
         <button
           v-if="isAdmin"
           type="button"
-          class="primary btn-update-data"
+          class="search-actions__ghost"
           :disabled="importing"
           @click="onImportLatest"
         >
+          <i class="fas fa-sync-alt" aria-hidden="true"></i>
           {{ importing ? '更新中…' : '更新資料' }}
         </button>
-        <button type="button" class="btn-clear-sm" @click="clearFundamentalFilters">清除基本面條件</button>
+        <button type="button" class="search-actions__ghost" @click="clearFundamentalFilters">
+          <i class="fas fa-trash-alt" aria-hidden="true"></i>
+          清除條件
+        </button>
       </div>
     </section>
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
@@ -1860,28 +1966,251 @@ a.btn-auth {
   font-variant-numeric: tabular-nums;
 }
 
-.search-bar {
+.search-page {
   display: grid;
-  gap: 0.9rem;
-  padding: 1rem 1.1rem 1.15rem;
-  margin-bottom: 0.75rem;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
   animation: rise 1s ease both;
 }
 .search-page-head {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+  gap: 0.7rem;
 }
-.search-page-head i {
+.search-page-head__icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #e8c98a;
+  background: radial-gradient(circle at 30% 20%, rgba(232, 201, 138, 0.28), rgba(8, 15, 28, 0.4));
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  box-shadow: 0 0 18px rgba(212, 175, 110, 0.18);
 }
 .search-page-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.55rem;
   font-weight: 700;
+  color: #f7edd4;
+  letter-spacing: 0.06em;
+}
+.search-card {
+  padding: 0.95rem 1.05rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  background:
+    radial-gradient(circle at top left, rgba(232, 201, 138, 0.12), transparent 28%),
+    linear-gradient(180deg, rgba(16, 24, 40, 0.98), rgba(7, 12, 24, 0.96));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 248, 230, 0.08);
+}
+.search-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+.search-card__head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #f3d9a4;
+}
+.search-card__head .muted {
+  font-size: 0.86rem;
+}
+.search-card__head--toggle {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  justify-content: space-between;
+}
+.search-card__head-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.search-card__toggle {
+  color: #e8c98a;
+  font-size: 0.92rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.search-quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem 1.1rem;
+}
+.search-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.search-field > span:first-child {
+  color: #f3d9a4;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.search-field > span:first-child i {
+  margin-left: 0.2rem;
+  font-size: 0.75rem;
+  color: rgba(232, 201, 138, 0.7);
+}
+.search-field__input {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 201, 138, 0.28);
+  background: linear-gradient(180deg, rgba(18, 27, 44, 0.92), rgba(8, 12, 22, 0.92));
+}
+.search-field__input i {
+  color: rgba(232, 201, 138, 0.72);
+}
+.search-field__input input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+}
+.search-basic {
+  display: grid;
+  gap: 0.7rem;
+}
+.search-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.search-chip-label {
+  flex: 0 0 4.4rem;
+  color: #f3d9a4;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.search-range-table {
+  border: 1px solid rgba(232, 201, 138, 0.18);
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(6, 11, 22, 0.28);
+}
+.search-range-table__head,
+.search-range-table__row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1.1fr) minmax(0, 1fr) 1.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 0.85rem;
+}
+.search-range-table__head {
+  grid-template-columns: minmax(7.5rem, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  color: #f3d9a4;
+  font-weight: 700;
+  background: linear-gradient(180deg, rgba(232, 201, 138, 0.14), rgba(176, 138, 74, 0.06));
+  border-bottom: 1px solid rgba(232, 201, 138, 0.16);
+}
+.search-range-table__head span:nth-child(2),
+.search-range-table__head span:nth-child(3) {
+  text-align: center;
+}
+.search-range-table__row + .search-range-table__row {
+  border-top: 1px solid rgba(232, 201, 138, 0.08);
+}
+.search-range-table__row > span:first-child {
+  color: #f7edd4;
+  font-size: 0.92rem;
+}
+.search-range-table__dash {
+  text-align: center;
+  color: rgba(232, 201, 138, 0.55);
+}
+.search-range-table input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  padding: 0.42rem 0.5rem;
+  border-radius: 10px;
+  border-color: rgba(232, 201, 138, 0.22);
+}
+.search-adv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.2rem;
+  padding-top: 0.35rem;
+}
+.search-adv-item {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.search-adv-item > span:first-child {
+  color: #f3d9a4;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.search-adv-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.search-adv-range i {
+  color: rgba(232, 201, 138, 0.5);
+  font-style: normal;
+}
+.search-adv-range input {
+  min-width: 0;
+  padding: 0.42rem 0.5rem;
+  border-radius: 10px;
+}
+.search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.15rem 0 0.35rem;
+}
+.search-actions__search {
+  min-height: 2.85rem;
+  padding: 0.7rem 1.45rem;
+  border-radius: 14px;
+  font-size: 1.02rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.search-actions__ghost {
+  min-height: 2.85rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   color: #f4e6c4;
-  letter-spacing: 0.04em;
+  border: 1px solid rgba(232, 201, 138, 0.45);
+  background: linear-gradient(180deg, rgba(18, 27, 44, 0.95), rgba(8, 12, 22, 0.9));
+  font-weight: 700;
+}
+.search-actions__ghost:hover:not(:disabled) {
+  border-color: rgba(232, 201, 138, 0.85);
+  background: linear-gradient(180deg, rgba(28, 38, 58, 0.98), rgba(8, 12, 22, 0.95));
 }
 .search-main label,
 .filters label {
@@ -2760,18 +3089,41 @@ a.btn-auth {
   .ta-chip-row .chip-label-short {
     display: inline;
   }
-  .search-bar {
-    padding: 0.75rem 0.65rem 0.85rem;
-    gap: 0.65rem;
+  .search-page-head h2 {
+    font-size: 1.28rem;
   }
-  .search-main label {
-    font-size: 0.76rem;
-    margin-bottom: 0.22rem;
+  .search-quick-grid,
+  .search-adv-grid {
+    grid-template-columns: 1fr;
   }
-  .search-main input {
-    padding: 0.4rem 0.55rem;
-    font-size: 0.82rem;
-    border-radius: 6px;
+  .search-chip-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+  .search-chip-label {
+    flex: none;
+  }
+  .search-adv-item {
+    grid-template-columns: 1fr;
+    gap: 0.28rem;
+  }
+  .search-range-table__head,
+  .search-range-table__row {
+    grid-template-columns: minmax(5.4rem, 0.9fr) minmax(0, 1fr) 0.9rem minmax(0, 1fr);
+    padding-inline: 0.6rem;
+  }
+  .search-range-table__head {
+    grid-template-columns: minmax(5.4rem, 0.9fr) minmax(0, 1fr) minmax(0, 1fr);
+    font-size: 0.8rem;
+  }
+  .search-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .search-actions__search,
+  .search-actions__ghost {
+    justify-content: center;
   }
 }
 .back-btn {
