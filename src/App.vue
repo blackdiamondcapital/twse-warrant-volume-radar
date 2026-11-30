@@ -191,7 +191,8 @@ const masterExportIncludeIndex = ref(false)
 const heatSectionOpen = ref(true)
 /** 當日熱度：日期 chip 預設收合，避免大量交易日換行佔滿版面 */
 const heatDatesOpen = ref(false)
-/** 權證搜尋：進階條件預設收合 */
+/** 權證搜尋：基本條件預設展開、進階條件預設收合 */
+const basicSectionOpen = ref(true)
 const advSectionOpen = ref(false)
 const searchWarrantQ = ref('')
 const searchUnderlyingQ = ref('')
@@ -1011,6 +1012,10 @@ function toggleHeatSection() {
   heatSectionOpen.value = !heatSectionOpen.value
 }
 
+function toggleBasicSection() {
+  basicSectionOpen.value = !basicSectionOpen.value
+}
+
 function toggleAdvSection() {
   advSectionOpen.value = !advSectionOpen.value
 }
@@ -1329,12 +1334,20 @@ onUnmounted(() => {
       </div>
 
       <div class="search-card panel">
-        <div class="search-card__head">
-          <span class="step-num">02</span>
-          <h3>基本搜尋</h3>
-          <span class="muted">（常用條件）</span>
-        </div>
-        <div class="search-basic">
+        <button
+          type="button"
+          class="search-card__head search-card__head--toggle"
+          :aria-expanded="basicSectionOpen"
+          @click="toggleBasicSection"
+        >
+          <span class="search-card__head-main">
+            <span class="step-num">02</span>
+            <h3>基本搜尋</h3>
+            <span class="muted">（常用條件，可收合）</span>
+          </span>
+          <span class="search-card__toggle">{{ basicSectionOpen ? '收合' : '展開' }} <i class="fas" :class="basicSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
+        </button>
+        <div v-show="basicSectionOpen" class="search-basic">
           <div class="search-chip-row">
             <span class="search-chip-label">權證類型</span>
             <div class="chip-btns ranking-type-toggle">
@@ -1411,7 +1424,7 @@ onUnmounted(() => {
           <span class="search-card__head-main">
             <span class="step-num step-num--icon" aria-hidden="true"><i class="fas fa-cog"></i></span>
             <h3>03 進階搜尋條件</h3>
-            <span class="muted">（更多篩選，預設收合）</span>
+            <span class="muted">（更多篩選，可收合）</span>
           </span>
           <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
         </button>
