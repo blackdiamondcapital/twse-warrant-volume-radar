@@ -1,13 +1,17 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { fetchDates, fetchRankings } from '../api'
+import {
+  fetchDates,
+  fetchRankings,
+  fetchUnderlyingRankings,
+  fetchUnderlyingWarrants,
+} from '../api'
 import { exportHeatToExcel } from '../utils/exportHeatExcel.js'
 import { excelDownloadStatus } from '../utils/downloadExcel.js'
 import {
   formatVolumeLots,
   isPutWarrant,
   normalizeWarrantExpiryFields,
-  resolveVolumeLots,
   warrantTypeLabel,
 } from '../utils/warrantDisplay.js'
 
@@ -16,7 +20,7 @@ const props = defineProps({
   starredCodes: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['select', 'toggle-star', 'status'])
+const emit = defineEmits(['select', 'toggle-star', 'status', 'start-carousel', 'list-change'])
 
 const board = ref('warrant')
 const dates = ref([])
@@ -24,26 +28,21 @@ const selectedDate = ref('')
 const market = ref('both')
 const heatType = ref('')
 const metric = ref('turnover')
-const rows = ref([])
+const warrantRows = ref([])
+const underlyingRows = ref([])
 const loading = ref(false)
 const boardLoading = ref(false)
 const errorText = ref('')
 const exporting = ref(false)
+const expandedCode = ref('')
+const childRows = ref([])
+const childLoading = ref(false)
+const childError = ref('')
 let reqId = 0
+let childReqId = 0
 let boardSwitchTimer = 0
 
 const listBusy = computed(() => loading.value || boardLoading.value)
-
-function setBoard(next) {
-  if (board.value === next) return
-  board.value = next
-  boardLoading.value = true
-  if (boardSwitchTimer) clearTimeout(boardSwitchTimer)
-  boardSwitchTimer = window.setTimeout(() => {
-    boardLoading.value = false
-    boardSwitchTimer = 0
-  }, 450)
-}
 
 const MARKET_OPTIONS = [
   { value: 'both', label: '全市場' },
@@ -67,61 +66,58 @@ const starredSet = computed(() => new Set(
 const metricLabel = computed(() => (metric.value === 'volume' ? '成交張數' : '成交金額'))
 
 const displayRows = computed(() => {
-  const list = rows.value
-  if (board.value !== 'underlying') {
-    return list.map((row, index) => ({
+  if (board.value === 'underlying') {
+    return (underlyingRows.value || []).map((row, index) => ({
       ...row,
-      _displayRank: index + 1,
-      _kind: 'warrant',
+      _kind: 'underlying',
+      _displayRank: row.rank ?? index + 1,
+      _underlyingCode: row.underlying_code,
+      _underlyingName: row.underlying_name,
+      warrant_code: row.top_warrant_code || row.warrant_code || '',
+      warrant_name: row.top_warrant_name || row.warrant_name || '',
     }))
   }
-  const map = new Map()
-  for (const row of list) {
-    const code = String(row.underlying_code || '').trim() || '—'
-    const lots = resolveVolumeLots(row.volume, row.close_price, row.turnover) || 0
-    const turnover = Number(row.turnover) || 0
-    const cur = map.get(code)
-    if (!cur) {
-      map.set(code, {
-        underlying_code: code,
-        underlying_name: row.underlying_name || '',
-        market: row.market,
-        turnover,
-        volumeLots: lots,
-        count: 1,
-        topWarrant: row,
-      })
-      continue
-    }
-    cur.turnover += turnover
-    cur.volumeLots += lots
-    cur.count += 1
-    const topVal = metric.value === 'volume'
-      ? (resolveVolumeLots(cur.topWarrant.volume, cur.topWarrant.close_price, cur.topWarrant.turnover) || 0)
-      : (Number(cur.topWarrant.turnover) || 0)
-    const rowVal = metric.value === 'volume' ? lots : turnover
-    if (rowVal > topVal) cur.topWarrant = row
-    if (!cur.underlying_name && row.underlying_name) cur.underlying_name = row.underlying_name
-  }
-  const sorted = [...map.values()].sort((a, b) => (
-    metric.value === 'volume' ? b.volumeLots - a.volumeLots : b.turnover - a.turnover
-  ))
-  return sorted.map((item, index) => ({
-    ...item.topWarrant,
-    _kind: 'underlying',
-    _displayRank: index + 1,
-    _underlyingCode: item.underlying_code,
-    _underlyingName: item.underlying_name,
-    _count: item.count,
-    turnover: item.turnover,
-    _volumeLots: item.volumeLots,
+  return (warrantRows.value || []).map((row, index) => ({
+    ...row,
+    _kind: 'warrant',
+    _displayRank: row.rank ?? index + 1,
   }))
+})
+
+const carouselRows = computed(() => {
+  if (board.value !== 'underlying') return displayRows.value
+  // 輪播以展開中的權證為主；未展開時用各標的代表權證（若有）
+  if (expandedCode.value && childRows.value.length) {
+    return childRows.value.map((row, index) => ({
+      ...row,
+      _kind: 'warrant',
+      _displayRank: row.rank ?? index + 1,
+    }))
+  }
+  return displayRows.value
+    .filter((row) => row.warrant_code)
+    .map((row) => ({ ...row, _kind: 'warrant' }))
 })
 
 function heatTypeToKind(v) {
   if (v === '認購') return 'call'
   if (v === '認售') return 'put'
   return ''
+}
+
+function setBoard(next) {
+  if (board.value === next) return
+  board.value = next
+  expandedCode.value = ''
+  childRows.value = []
+  childError.value = ''
+  boardLoading.value = true
+  if (boardSwitchTimer) clearTimeout(boardSwitchTimer)
+  boardSwitchTimer = window.setTimeout(() => {
+    boardLoading.value = false
+    boardSwitchTimer = 0
+  }, 450)
+  void loadBoardData()
 }
 
 async function loadDateList() {
@@ -134,7 +130,7 @@ async function loadDateList() {
   }
 }
 
-async function loadRankings() {
+async function loadWarrantRankings() {
   const id = ++reqId
   const kind = heatTypeToKind(heatType.value)
   loading.value = true
@@ -154,22 +150,65 @@ async function loadRankings() {
     }
     if (id !== reqId) return
     if (data.date) selectedDate.value = data.date
-    rows.value = (data.rows || []).map((r, i) => normalizeWarrantExpiryFields({
+    warrantRows.value = (data.rows || []).map((r, i) => normalizeWarrantExpiryFields({
       ...r,
       rank: r.rank ?? i + 1,
     }))
-    if (!rows.value.length) {
+    if (!warrantRows.value.length) {
       errorText.value = heatType.value
         ? `沒有「${heatType.value}」成交熱度（${data.date || selectedDate.value || '—'}）`
         : `沒有成交資料（日期 ${data.date || selectedDate.value || '—'}）`
     }
   } catch (err) {
     if (id !== reqId) return
-    rows.value = []
+    warrantRows.value = []
     errorText.value = err.message || '排行查詢失敗'
   } finally {
     if (id === reqId) loading.value = false
   }
+}
+
+async function loadUnderlyingRankings() {
+  const id = ++reqId
+  const kind = heatTypeToKind(heatType.value)
+  loading.value = true
+  errorText.value = ''
+  try {
+    const requestOnce = async (dateOverride) => fetchUnderlyingRankings({
+      date: dateOverride,
+      metric: metric.value,
+      market: market.value,
+      type: kind,
+      limit: 100,
+    })
+    let data = await requestOnce(selectedDate.value || undefined)
+    if (id === reqId && !(data.rows || []).length && selectedDate.value) {
+      data = await requestOnce(undefined)
+      if (data.date) selectedDate.value = data.date
+    }
+    if (id !== reqId) return
+    if (data.date) selectedDate.value = data.date
+    underlyingRows.value = (data.rows || []).map((r, i) => ({
+      ...r,
+      rank: r.rank ?? i + 1,
+    }))
+    if (!underlyingRows.value.length) {
+      errorText.value = heatType.value
+        ? `沒有「${heatType.value}」標的熱度（${data.date || selectedDate.value || '—'}）`
+        : `沒有標的成交資料（日期 ${data.date || selectedDate.value || '—'}）`
+    }
+  } catch (err) {
+    if (id !== reqId) return
+    underlyingRows.value = []
+    errorText.value = err.message || '標的排行查詢失敗'
+  } finally {
+    if (id === reqId) loading.value = false
+  }
+}
+
+async function loadBoardData() {
+  if (board.value === 'underlying') await loadUnderlyingRankings()
+  else await loadWarrantRankings()
 }
 
 function isStarred(row) {
@@ -182,10 +221,24 @@ function fmtTurnover(n) {
   return v.toLocaleString()
 }
 
-function fmtMetric(row) {
+function fmtLots(n) {
+  const v = Number(n)
+  if (!Number.isFinite(v) || v <= 0) return '—'
+  return Math.round(v).toLocaleString()
+}
+
+function fmtRatio(row) {
+  if (row?.call_put_ratio) return row.call_put_ratio
+  const call = Number(row?.call_ratio)
+  const put = Number(row?.put_ratio)
+  if (!Number.isFinite(call) || !Number.isFinite(put)) return '—'
+  return `${Math.round(call * 100)}:${Math.round(put * 100)}`
+}
+
+function fmtWarrantMetric(row) {
   if (metric.value === 'volume') {
-    if (row._kind === 'underlying' && row._volumeLots != null) {
-      return Number(row._volumeLots) > 0 ? Number(row._volumeLots).toLocaleString() : '—'
+    if (row.volume != null && Number.isFinite(Number(row.volume)) && !row.close_price) {
+      return fmtLots(row.volume)
     }
     return formatVolumeLots(row.volume, row.close_price, row.turnover)
   }
@@ -193,20 +246,75 @@ function fmtMetric(row) {
 }
 
 function rowKey(row) {
-  if (row._kind === 'underlying') return `u-${row._underlyingCode}`
+  if (row._kind === 'underlying') return `u-${row._underlyingCode || row.underlying_code}`
   return `${row.market || ''}-${row.warrant_code}`
 }
 
-function onSelect(row) {
-  emit('select', row, displayRows.value)
+function isRowSelected(row) {
+  const code = String(props.selectedCode || '').trim().toUpperCase()
+  if (!code) return false
+  if (row._kind === 'underlying') {
+    return String(row.warrant_code || '').toUpperCase() === code
+      || String(row._underlyingCode || row.underlying_code || '').toUpperCase() === code
+  }
+  return String(row.warrant_code || '').toUpperCase() === code
+}
+
+function onSelectWarrant(row, list = displayRows.value) {
+  emit('select', row, list)
+}
+
+function onStartCarousel() {
+  if (listBusy.value || carouselRows.value.length < 2) return
+  emit('start-carousel', carouselRows.value)
+}
+
+async function toggleExpand(row) {
+  const code = String(row._underlyingCode || row.underlying_code || '').trim()
+  if (!code) return
+  if (expandedCode.value === code) {
+    expandedCode.value = ''
+    childRows.value = []
+    childError.value = ''
+    return
+  }
+  expandedCode.value = code
+  childRows.value = []
+  childError.value = ''
+  const id = ++childReqId
+  childLoading.value = true
+  try {
+    const data = await fetchUnderlyingWarrants({
+      underlyingCode: code,
+      date: selectedDate.value || undefined,
+      metric: metric.value,
+      market: market.value,
+      type: heatTypeToKind(heatType.value),
+      limit: 200,
+    })
+    if (id !== childReqId) return
+    if (data.date && !selectedDate.value) selectedDate.value = data.date
+    childRows.value = (data.rows || []).map((r, i) => normalizeWarrantExpiryFields({
+      ...r,
+      rank: r.rank ?? i + 1,
+      _kind: 'warrant',
+    }))
+    if (!childRows.value.length) childError.value = '此標的當日沒有權證成交'
+  } catch (err) {
+    if (id !== childReqId) return
+    childRows.value = []
+    childError.value = err.message || '載入標的權證失敗'
+  } finally {
+    if (id === childReqId) childLoading.value = false
+  }
 }
 
 async function onExport() {
-  if (!rows.value.length || exporting.value) return
+  if (!warrantRows.value.length || exporting.value) return
   exporting.value = true
   emit('status', '請選擇儲存位置（預設桌面）…')
   try {
-    const { count, method } = await exportHeatToExcel(rows.value, {
+    const { count, method } = await exportHeatToExcel(warrantRows.value, {
       tradeDate: selectedDate.value,
       onProgress: ({ phase, done, total }) => {
         if (phase === 'master') {
@@ -223,19 +331,28 @@ async function onExport() {
   }
 }
 
+watch([displayRows, board, listBusy], ([list, nextBoard, busy]) => {
+  if (busy) return
+  emit('list-change', board.value === 'underlying' ? carouselRows.value : list, nextBoard)
+})
+
 watch(market, async () => {
   selectedDate.value = ''
+  expandedCode.value = ''
+  childRows.value = []
   await loadDateList()
-  await loadRankings()
+  await loadBoardData()
 })
 
 watch([heatType, metric], () => {
-  loadRankings()
+  expandedCode.value = ''
+  childRows.value = []
+  loadBoardData()
 })
 
 onMounted(async () => {
   await loadDateList()
-  await loadRankings()
+  await loadBoardData()
 })
 
 onUnmounted(() => {
@@ -277,7 +394,7 @@ onUnmounted(() => {
         <div class="heat-filter">
           <span class="heat-filter__label">日期</span>
           <label class="heat-date">
-            <select v-model="selectedDate" @change="loadRankings">
+            <select v-model="selectedDate" @change="loadBoardData">
               <option v-if="!dates.length" value="">—</option>
               <option v-for="d in dates" :key="d" :value="d">{{ d }}</option>
             </select>
@@ -326,21 +443,35 @@ onUnmounted(() => {
 
       <div class="heat-summary">
         <span v-if="listBusy">載入中…</span>
-        <span v-else>共 {{ displayRows.length.toLocaleString() }} 檔，依{{ metricLabel }}降冪</span>
-        <button
-          type="button"
-          class="heat-export"
-          :disabled="exporting || listBusy || !rows.length"
-          @click="onExport"
-        >{{ exporting ? '匯出中…' : '下載 Excel' }}</button>
+        <span v-else>
+          共 {{ displayRows.length.toLocaleString() }} {{ board === 'underlying' ? '檔標的' : '檔' }}，依{{ metricLabel }}降冪
+          <template v-if="board === 'underlying'">（當日全量加總）</template>
+        </span>
+        <div class="heat-summary__actions">
+          <button
+            type="button"
+            class="heat-carousel-start"
+            :disabled="listBusy || carouselRows.length < 2"
+            @click="onStartCarousel"
+          >開始輪播</button>
+          <button
+            v-if="board === 'warrant'"
+            type="button"
+            class="heat-export"
+            :disabled="exporting || listBusy || !warrantRows.length"
+            @click="onExport"
+          >{{ exporting ? '匯出中…' : '下載 Excel' }}</button>
+        </div>
       </div>
 
       <div v-if="listBusy" class="heat-empty muted">載入中…</div>
       <div v-else-if="!displayRows.length" class="heat-empty muted">{{ errorText || '目前沒有成交熱度資料' }}</div>
-      <div v-else class="heat-table">
+
+      <!-- 權證排行 -->
+      <div v-else-if="board === 'warrant'" class="heat-table">
         <div class="heat-table__head">
           <span>排名</span>
-          <span>{{ board === 'underlying' ? '標的代號 / 名稱' : '代號 / 名稱' }}</span>
+          <span>代號 / 名稱</span>
           <span>{{ metricLabel }} ↓</span>
         </div>
         <button
@@ -348,27 +479,108 @@ onUnmounted(() => {
           :key="rowKey(row)"
           type="button"
           class="heat-row"
-          :class="{ 'is-selected': selectedCode === row.warrant_code }"
-          @click="onSelect(row)"
+          :class="{ 'is-selected': isRowSelected(row) }"
+          @click="onSelectWarrant(row)"
         >
           <span class="heat-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="heat-row__rank">{{ row._displayRank }}</span>
           <span class="heat-row__main">
             <span class="heat-row__code-line">
-              <strong class="mono">{{ row._kind === 'underlying' ? row._underlyingCode : row.warrant_code }}</strong>
+              <strong class="mono">{{ row.warrant_code }}</strong>
               <span
-                v-if="row._kind === 'warrant' && warrantTypeLabel(row)"
+                v-if="warrantTypeLabel(row)"
                 class="tag"
                 :class="isPutWarrant(row) ? 'put' : 'call'"
               >{{ warrantTypeLabel(row) }}</span>
-              <span v-else-if="row._kind === 'underlying'" class="tag count">{{ row._count }} 檔</span>
             </span>
-            <span class="heat-row__name">
-              {{ row._kind === 'underlying' ? (row._underlyingName || '—') : (row.warrant_name || '—') }}
-            </span>
+            <span class="heat-row__name">{{ row.warrant_name || '—' }}</span>
           </span>
-          <span class="heat-row__metric mono">{{ fmtMetric(row) }}</span>
+          <span class="heat-row__metric mono">{{ fmtWarrantMetric(row) }}</span>
         </button>
+      </div>
+
+      <!-- 標的排行 -->
+      <div v-else class="heat-under">
+        <div class="heat-under__head">
+          <span class="col-rank">排名</span>
+          <span class="col-code">標的代號</span>
+          <span class="col-name">標的名稱</span>
+          <span class="col-num">認購金額</span>
+          <span class="col-num">認售金額</span>
+          <span class="col-num">總金額</span>
+          <span class="col-num">總張數</span>
+          <span class="col-ratio">購／售比</span>
+        </div>
+
+        <div
+          v-for="row in displayRows"
+          :key="rowKey(row)"
+          class="heat-under__block"
+          :class="{ 'is-open': expandedCode === row._underlyingCode }"
+        >
+          <button
+            type="button"
+            class="heat-under__row"
+            :class="{ 'is-selected': isRowSelected(row), 'is-open': expandedCode === row._underlyingCode }"
+            @click="toggleExpand(row)"
+          >
+            <span class="col-rank">{{ row._displayRank }}</span>
+            <span class="col-code mono">{{ row._underlyingCode }}</span>
+            <span class="col-name">
+              <span class="heat-under__name">{{ row._underlyingName || '—' }}</span>
+              <span class="heat-under__meta">{{ row.warrant_count || 0 }} 檔</span>
+              <i
+                class="fas heat-under__chev"
+                :class="expandedCode === row._underlyingCode ? 'fa-chevron-up' : 'fa-chevron-down'"
+                aria-hidden="true"
+              ></i>
+            </span>
+            <span class="col-num col-call mono">{{ fmtTurnover(row.call_turnover) }}</span>
+            <span class="col-num col-put mono">{{ fmtTurnover(row.put_turnover) }}</span>
+            <span class="col-num col-total mono em">{{ fmtTurnover(row.turnover) }}</span>
+            <span class="col-num col-lots mono">{{ fmtLots(row.volume) }}</span>
+            <span class="col-ratio mono">{{ fmtRatio(row) }}</span>
+          </button>
+
+          <div v-if="expandedCode === row._underlyingCode" class="heat-under__children">
+            <div v-if="childLoading" class="heat-under__child-empty muted">載入中…</div>
+            <div v-else-if="childError" class="heat-under__child-empty muted">{{ childError }}</div>
+            <div v-else-if="!childRows.length" class="heat-under__child-empty muted">沒有權證成交</div>
+            <template v-else>
+              <div class="heat-under__child-head">
+                <span>排名</span>
+                <span>權證代號 / 名稱</span>
+                <span>{{ metricLabel }}</span>
+              </div>
+              <button
+                v-for="child in childRows"
+                :key="`${child.market}-${child.warrant_code}`"
+                type="button"
+                class="heat-under__child"
+                :class="{ 'is-selected': isRowSelected(child) }"
+                @click="onSelectWarrant(child, childRows)"
+              >
+                <span class="heat-under__child-rank">{{ child.rank }}</span>
+                <span class="heat-under__child-main">
+                  <span class="heat-row__code-line">
+                    <strong class="mono">{{ child.warrant_code }}</strong>
+                    <span
+                      v-if="warrantTypeLabel(child)"
+                      class="tag"
+                      :class="isPutWarrant(child) ? 'put' : 'call'"
+                    >{{ warrantTypeLabel(child) }}</span>
+                  </span>
+                  <span class="heat-row__name">{{ child.warrant_name || '—' }}</span>
+                </span>
+                <span class="heat-under__child-metric mono">{{ fmtWarrantMetric(child) }}</span>
+                <span
+                  class="heat-under__child-star"
+                  @click.stop="emit('toggle-star', child)"
+                >{{ isStarred(child) ? '★' : '☆' }}</span>
+              </button>
+            </template>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -508,6 +720,13 @@ onUnmounted(() => {
   color: rgba(247, 237, 212, 0.78);
   font-size: 0.92rem;
 }
+.heat-summary__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-shrink: 0;
+}
+.heat-carousel-start,
 .heat-export {
   border: 0;
   background: transparent;
@@ -517,6 +736,7 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 0;
 }
+.heat-carousel-start:disabled,
 .heat-export:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -610,15 +830,186 @@ onUnmounted(() => {
   color: #4ade80;
   background: rgba(74, 222, 128, 0.12);
 }
-.tag.count {
-  color: #e8c98a;
-  background: rgba(232, 201, 138, 0.12);
-}
 .heat-row__metric {
   text-align: right;
   color: rgba(247, 237, 212, 0.7);
   font-size: 1.02rem;
 }
+
+/* 標的排行 */
+.heat-under { min-width: 0; }
+.heat-under__head,
+.heat-under__row {
+  display: grid;
+  grid-template-columns:
+    3.2rem
+    4.6rem
+    minmax(7rem, 1.2fr)
+    minmax(5.2rem, 0.9fr)
+    minmax(5.2rem, 0.9fr)
+    minmax(5.2rem, 0.9fr)
+    minmax(4.4rem, 0.7fr)
+    4.6rem;
+  gap: 0.35rem;
+  align-items: center;
+}
+.heat-under__head {
+  padding: 0.45rem 0.15rem 0.55rem;
+  color: rgba(247, 237, 212, 0.58);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(232, 201, 138, 0.12);
+}
+.heat-under__head .col-num,
+.heat-under__head .col-ratio { text-align: right; color: #e8c98a; }
+.heat-under__row {
+  width: 100%;
+  padding: 0.55rem 0.1rem;
+  border: 0;
+  border-bottom: 1px solid rgba(232, 201, 138, 0.08);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.heat-under__row:hover,
+.heat-under__row.is-selected,
+.heat-under__row.is-open {
+  background: rgba(232, 201, 138, 0.06);
+}
+.heat-under__row .col-rank {
+  color: #f7edd4;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.heat-under__row .col-code { color: #f7edd4; font-weight: 700; }
+.heat-under__row .col-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.heat-under__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(247, 237, 212, 0.92);
+  font-weight: 700;
+}
+.heat-under__meta {
+  flex-shrink: 0;
+  color: rgba(232, 201, 138, 0.7);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.heat-under__chev {
+  margin-left: auto;
+  color: rgba(232, 201, 138, 0.55);
+  font-size: 0.72rem;
+}
+.heat-under__row .col-num,
+.heat-under__row .col-ratio {
+  text-align: right;
+  color: rgba(247, 237, 212, 0.72);
+  font-size: 0.92rem;
+}
+.heat-under__row .col-num.em { color: #f0d7a0; font-weight: 700; }
+.heat-under__children {
+  padding: 0.15rem 0 0.45rem 0.85rem;
+  border-bottom: 1px solid rgba(232, 201, 138, 0.1);
+  background: rgba(0, 0, 0, 0.14);
+}
+.heat-under__child-empty {
+  padding: 0.7rem 0.4rem;
+  text-align: center;
+  font-size: 0.86rem;
+}
+.heat-under__child-head,
+.heat-under__child {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) 6.4rem 1.4rem;
+  gap: 0.35rem;
+  align-items: center;
+}
+.heat-under__child-head {
+  padding: 0.35rem 0.2rem;
+  color: rgba(247, 237, 212, 0.5);
+  font-size: 0.74rem;
+}
+.heat-under__child-head span:nth-child(3) { text-align: right; color: #e8c98a; }
+.heat-under__child {
+  width: 100%;
+  padding: 0.48rem 0.15rem;
+  border: 0;
+  border-top: 1px solid rgba(232, 201, 138, 0.06);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.heat-under__child:hover,
+.heat-under__child.is-selected {
+  background: rgba(232, 201, 138, 0.05);
+}
+.heat-under__child-rank {
+  color: rgba(247, 237, 212, 0.78);
+  font-weight: 700;
+}
+.heat-under__child-main {
+  min-width: 0;
+  display: grid;
+  gap: 0.08rem;
+}
+.heat-under__child-metric {
+  text-align: right;
+  color: rgba(247, 237, 212, 0.7);
+}
+.heat-under__child-star {
+  color: rgba(232, 201, 138, 0.5);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .heat-under__head { display: none; }
+  .heat-under__row {
+    grid-template-columns: 2.2rem 3.6rem minmax(0, 1fr);
+    grid-template-areas:
+      "rank code name"
+      "rank call put"
+      "rank total lots"
+      "rank ratio ratio";
+    gap: 0.18rem 0.4rem;
+    padding: 0.55rem 0.05rem 0.62rem;
+  }
+  .heat-under__row .col-rank { grid-area: rank; align-self: start; padding-top: 0.1rem; }
+  .heat-under__row .col-code { grid-area: code; }
+  .heat-under__row .col-name { grid-area: name; }
+  .heat-under__row .col-call,
+  .heat-under__row .col-put,
+  .heat-under__row .col-total,
+  .heat-under__row .col-lots,
+  .heat-under__row .col-ratio {
+    font-size: 0.78rem;
+    color: rgba(247, 237, 212, 0.62);
+  }
+  .heat-under__row .col-call::before { content: "購 "; color: rgba(248, 113, 113, 0.85); }
+  .heat-under__row .col-put::before { content: "售 "; color: rgba(74, 222, 128, 0.85); }
+  .heat-under__row .col-total::before { content: "總額 "; color: rgba(232, 201, 138, 0.75); }
+  .heat-under__row .col-lots::before { content: "張數 "; color: rgba(232, 201, 138, 0.75); }
+  .heat-under__row .col-ratio::before { content: "購售 "; color: rgba(232, 201, 138, 0.75); }
+  .heat-under__row .col-call { grid-area: call; text-align: left; }
+  .heat-under__row .col-put { grid-area: put; text-align: left; }
+  .heat-under__row .col-total { grid-area: total; text-align: left; }
+  .heat-under__row .col-lots { grid-area: lots; text-align: left; }
+  .heat-under__row .col-ratio { grid-area: ratio; text-align: left; }
+  .heat-under__children { padding-left: 0.35rem; }
+  .heat-under__child-head,
+  .heat-under__child {
+    grid-template-columns: 2rem minmax(0, 1fr) 5.2rem 1.2rem;
+  }
+}
+
 @media (max-width: 720px) {
   .heat-card { padding: 0.9rem 0.8rem 1rem; }
   .heat-filter { grid-template-columns: 2.6rem minmax(0, 1fr); }
@@ -629,5 +1020,6 @@ onUnmounted(() => {
   }
   .heat-row { grid-template-columns: 1.3rem 2.4rem minmax(0, 1fr) 6.4rem; }
   .heat-row__metric { font-size: 0.92rem; }
+  .heat-summary { font-size: 0.84rem; gap: 0.45rem; }
 }
 </style>
