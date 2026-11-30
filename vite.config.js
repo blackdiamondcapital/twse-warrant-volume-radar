@@ -36,8 +36,8 @@ export default defineConfig(({ mode }) => {
           'og-image.png',
         ],
         manifest: {
-          name: 'QuantGems® 權證引擎',
-          short_name: '權證引擎',
+          name: '權證引擎',
+          short_name: '權證',
           description:
             '查詢台股認購／認售、篩選履約價與剩餘天數、追當日成交熱度，並用全螢幕 K 線研究走勢。',
           theme_color: '#06121e',
