@@ -334,15 +334,17 @@ onMounted(async () => {
           <span class="heat-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="heat-row__rank">{{ row._displayRank }}</span>
           <span class="heat-row__main">
-            <strong class="mono">{{ row._kind === 'underlying' ? row._underlyingCode : row.warrant_code }}</strong>
-            <span class="heat-row__name">
-              {{ row._kind === 'underlying' ? (row._underlyingName || '—') : (row.warrant_name || '—') }}
+            <span class="heat-row__code-line">
+              <strong class="mono">{{ row._kind === 'underlying' ? row._underlyingCode : row.warrant_code }}</strong>
               <span
                 v-if="row._kind === 'warrant' && warrantTypeLabel(row)"
                 class="tag"
                 :class="isPutWarrant(row) ? 'put' : 'call'"
               >{{ warrantTypeLabel(row) }}</span>
               <span v-else-if="row._kind === 'underlying'" class="tag count">{{ row._count }} 檔</span>
+            </span>
+            <span class="heat-row__name">
+              {{ row._kind === 'underlying' ? (row._underlyingName || '—') : (row.warrant_name || '—') }}
             </span>
           </span>
           <span class="heat-row__metric mono">{{ fmtMetric(row) }}</span>
@@ -552,14 +554,18 @@ onMounted(async () => {
   display: grid;
   gap: 0.12rem;
 }
-.heat-row__main strong {
-  color: #f7edd4;
-  font-size: 1.02rem;
-}
-.heat-row__name {
+.heat-row__code-line {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.heat-row__code-line strong {
+  color: #f7edd4;
+  font-size: 1.02rem;
+  flex-shrink: 0;
+}
+.heat-row__name {
   min-width: 0;
   color: rgba(247, 237, 212, 0.62);
   font-size: 0.86rem;
