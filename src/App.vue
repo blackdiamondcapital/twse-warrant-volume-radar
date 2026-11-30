@@ -1422,8 +1422,8 @@ onUnmounted(() => {
           @click="toggleAdvSection"
         >
           <span class="search-card__head-main">
-            <span class="step-num step-num--icon" aria-hidden="true"><i class="fas fa-cog"></i></span>
-            <h3>03 進階搜尋條件</h3>
+            <span class="step-num">03</span>
+            <h3>進階搜尋條件</h3>
             <span class="muted">（更多篩選，可收合）</span>
           </span>
           <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
@@ -2025,6 +2025,10 @@ onUnmounted(() => {
   cursor: pointer;
   text-align: left;
   justify-content: space-between;
+  align-items: center;
+}
+.search-card__head--toggle[aria-expanded='true'] {
+  margin-bottom: 0.85rem;
 }
 .search-card__head-main {
   display: inline-flex;
@@ -2120,10 +2124,11 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 .search-chip-label {
-  flex: 0 0 4.4rem;
+  flex: 0 0 7.5rem;
   color: #f3d9a4;
   font-size: 0.92rem;
   font-weight: 700;
+  line-height: 1.35;
 }
 .search-range-table {
   border: 1px solid rgba(232, 201, 138, 0.18);
@@ -2173,19 +2178,19 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem 1.2rem;
-  padding-top: 0.35rem;
 }
 .search-adv-item {
   display: grid;
-  grid-template-columns: 7.2rem minmax(0, 1fr);
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
 }
 .search-adv-item > span:first-child {
   color: #f3d9a4;
-  font-size: 0.9rem;
-  font-weight: 650;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 .search-adv-range {
   display: grid;
