@@ -1176,7 +1176,7 @@ onUnmounted(() => {
       </div>
     </nav>
 
-    <template v-if="engineView === 'heat' || engineView === 'watchlist' || engineView === 'ranking'">
+    <template v-if="engineView === 'heat' || engineView === 'watchlist'">
     <header class="hero">
       <div class="page-title">
         <h1>{{ pageH1 }}</h1>
