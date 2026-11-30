@@ -1297,16 +1297,32 @@ onUnmounted(() => {
         <div class="search-quick-grid">
           <label class="search-field">
             <span>權證代號 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
-            <span class="search-field__input">
-              <i class="fas fa-search" aria-hidden="true"></i>
-              <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+            <span class="search-field__row">
+              <span class="search-field__input">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input v-model="searchWarrantQ" placeholder="輸入權證代號（例：04841T）" @keyup.enter="onSearch" />
+              </span>
+              <button
+                type="button"
+                class="search-field__btn"
+                :disabled="loadingMaster"
+                @click="onSearch"
+              >{{ loadingMaster ? '搜尋中…' : '搜尋' }}</button>
             </span>
           </label>
           <label class="search-field">
             <span>標的股票代號／名稱 <i class="fas fa-info-circle" aria-hidden="true"></i></span>
-            <span class="search-field__input">
-              <i class="fas fa-search" aria-hidden="true"></i>
-              <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+            <span class="search-field__row">
+              <span class="search-field__input">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input v-model="searchUnderlyingQ" placeholder="輸入股票代號或名稱（例：2330 或 台積電）" @keyup.enter="onSearch" />
+              </span>
+              <button
+                type="button"
+                class="search-field__btn"
+                :disabled="loadingMaster"
+                @click="onSearch"
+              >{{ loadingMaster ? '搜尋中…' : '搜尋' }}</button>
             </span>
           </label>
         </div>
@@ -2030,11 +2046,18 @@ onUnmounted(() => {
   font-size: 0.75rem;
   color: rgba(232, 201, 138, 0.7);
 }
+.search-field__row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  min-width: 0;
+}
 .search-field__input {
   display: flex;
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
+  flex: 1;
   padding: 0.55rem 0.8rem;
   border-radius: 12px;
   border: 1px solid rgba(232, 201, 138, 0.28);
@@ -2049,6 +2072,28 @@ onUnmounted(() => {
   padding: 0;
   box-shadow: none;
   min-width: 0;
+  width: 100%;
+}
+.search-field__btn {
+  flex-shrink: 0;
+  min-width: 4.6rem;
+  padding: 0 0.95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 201, 138, 0.95);
+  background: linear-gradient(180deg, #f0d7a0, #c49a52);
+  color: #1a140c;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(212, 175, 110, 0.22);
+}
+.search-field__btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.search-field__btn:hover:not(:disabled) {
+  filter: brightness(1.04);
 }
 .search-basic {
   display: grid;
