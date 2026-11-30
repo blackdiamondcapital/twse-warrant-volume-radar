@@ -1414,7 +1414,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="search-card panel search-card--adv">
+      <div class="search-card panel">
         <button
           type="button"
           class="search-card__head search-card__head--toggle"
@@ -1428,47 +1428,44 @@ onUnmounted(() => {
           </span>
           <span class="search-card__toggle">{{ advSectionOpen ? '收合' : '展開' }} <i class="fas" :class="advSectionOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i></span>
         </button>
-        <div v-show="advSectionOpen" class="search-adv-grid">
-          <label class="search-adv-item">
-            <span>履約價（元）</span>
-            <span class="search-adv-range">
+        <div v-show="advSectionOpen" class="search-basic">
+          <div class="search-range-table">
+            <div class="search-range-table__head">
+              <span>條件項目</span>
+              <span>最低值（含）</span>
+              <span>最高值（含）</span>
+            </div>
+            <div class="search-range-table__row">
+              <span>履約價（元）</span>
               <input v-model="filters.exerciseMin" type="number" step="any" min="0" placeholder="不限" />
-              <i>—</i>
+              <span class="search-range-table__dash">—</span>
               <input v-model="filters.exerciseMax" type="number" step="any" min="0" placeholder="不限" />
-            </span>
-          </label>
-          <label class="search-adv-item">
-            <span>行使比例</span>
-            <span class="search-adv-range">
+            </div>
+            <div class="search-range-table__row">
+              <span>行使比例</span>
               <input v-model="filters.ratioMin" type="number" step="any" min="0" placeholder="不限" />
-              <i>—</i>
+              <span class="search-range-table__dash">—</span>
               <input v-model="filters.ratioMax" type="number" step="any" min="0" placeholder="不限" />
-            </span>
-          </label>
-          <label class="search-adv-item">
-            <span>發行量（張）</span>
-            <span class="search-adv-range">
+            </div>
+            <div class="search-range-table__row">
+              <span>發行量（張）</span>
               <input v-model="filters.issuanceMin" type="number" step="1" min="0" placeholder="不限" />
-              <i>—</i>
+              <span class="search-range-table__dash">—</span>
               <input v-model="filters.issuanceMax" type="number" step="1" min="0" placeholder="不限" />
-            </span>
-          </label>
-          <label class="search-adv-item">
-            <span>剩餘天數（自訂）</span>
-            <span class="search-adv-range">
+            </div>
+            <div class="search-range-table__row">
+              <span>剩餘天數（自訂）</span>
               <input v-model="filters.daysMin" type="number" step="1" min="0" placeholder="不限" />
-              <i>—</i>
+              <span class="search-range-table__dash">—</span>
               <input v-model="filters.daysMax" type="number" step="1" min="0" placeholder="不限" />
-            </span>
-          </label>
-          <label class="search-adv-item search-adv-item--dates">
-            <span>到期日區間</span>
-            <span class="search-adv-range">
+            </div>
+            <div class="search-range-table__row">
+              <span>到期日區間</span>
               <input v-model="filters.expiryFrom" type="date" aria-label="開始日期" />
-              <i>—</i>
+              <span class="search-range-table__dash">—</span>
               <input v-model="filters.expiryTo" type="date" aria-label="結束日期" />
-            </span>
-          </label>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2159,8 +2156,10 @@ onUnmounted(() => {
   border-top: 1px solid rgba(232, 201, 138, 0.08);
 }
 .search-range-table__row > span:first-child {
-  color: #f7edd4;
+  color: #f3d9a4;
   font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 .search-range-table__dash {
   text-align: center;
@@ -2173,40 +2172,6 @@ onUnmounted(() => {
   padding: 0.42rem 0.5rem;
   border-radius: 10px;
   border-color: rgba(232, 201, 138, 0.22);
-}
-.search-adv-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 1.2rem;
-}
-.search-adv-item {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-}
-.search-adv-item > span:first-child {
-  color: #f3d9a4;
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.search-adv-range {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-}
-.search-adv-range i {
-  color: rgba(232, 201, 138, 0.5);
-  font-style: normal;
-}
-.search-adv-range input {
-  min-width: 0;
-  padding: 0.42rem 0.5rem;
-  border-radius: 10px;
 }
 .search-actions {
   display: flex;
@@ -3120,8 +3085,7 @@ onUnmounted(() => {
   .search-page-head h2 {
     font-size: 1.28rem;
   }
-  .search-quick-grid,
-  .search-adv-grid {
+  .search-quick-grid {
     grid-template-columns: 1fr;
   }
   .search-chip-row {
@@ -3131,10 +3095,6 @@ onUnmounted(() => {
   }
   .search-chip-label {
     flex: none;
-  }
-  .search-adv-item {
-    grid-template-columns: 1fr;
-    gap: 0.28rem;
   }
   .search-range-table__head,
   .search-range-table__row {
