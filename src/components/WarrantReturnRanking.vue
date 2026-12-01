@@ -571,39 +571,14 @@ onMounted(async () => {
   .chip-btn { font-size: 0.84rem; }
   .ret-toolbar__top,
   .ret-toolbar__row { align-items: flex-start; }
-  .ret-table {
-    border-radius: 12px;
-  }
-  .ret-table__head {
-    grid-template-columns: 2.4rem minmax(0, 1fr) 4.8rem;
-    padding: 0.4rem 0.55rem 0.4rem 2.05rem;
-    font-size: 0.74rem;
-  }
+  .ret-table__head,
   .ret-row {
-    grid-template-columns: 1.15rem 1.7rem minmax(0, 1fr) 4.8rem;
-    gap: 0.28rem;
-    padding: 0.36rem 0.5rem;
-    min-height: 2.35rem;
+    grid-template-columns: 1.2rem 3.2rem minmax(0, 1fr) 5.8rem;
+    padding-inline: 0.7rem;
   }
-  .ret-row__star { font-size: 0.98rem; }
-  .ret-row__rank { font-size: 0.92rem; font-weight: 700; }
-  .ret-medal { display: none; }
-  .ret-row__main {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-  .ret-row__code-line { flex-shrink: 0; }
-  .ret-row__code-line strong { font-size: 0.88rem; }
-  .ret-row__name {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.78rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ret-row__pct { font-size: 0.9rem; font-weight: 700; }
+  .ret-table__head { grid-template-columns: 4.4rem minmax(0, 1fr) 5.8rem; }
+  .ret-row__rank { font-size: 1.15rem; }
+  .ret-row__pct { font-size: 1.05rem; }
+  .ret-row__name { white-space: normal; }
 }
 </style>

@@ -1000,56 +1000,71 @@ onUnmounted(() => {
 @media (max-width: 900px) {
   .heat-under__head { display: none; }
   .heat-under__row {
-    grid-template-columns: 1.7rem 3.4rem minmax(0, 1fr) 5.6rem;
-    gap: 0.22rem 0.35rem;
-    padding: 0.38rem 0.08rem;
-    align-items: center;
+    grid-template-columns: 2.1rem 4.2rem minmax(0, 1fr);
+    grid-template-areas:
+      "rank code name"
+      "stats stats stats";
+    gap: 0.28rem 0.45rem;
+    padding: 0.72rem 0.08rem 0.78rem;
+    align-items: start;
   }
-  .heat-under__row .col-rank {
-    font-size: 0.92rem;
-    font-weight: 700;
-  }
-  .heat-under__row .col-code { font-size: 0.88rem; }
+  .heat-under__row .col-rank { grid-area: rank; padding-top: 0.12rem; }
+  .heat-under__row .col-code { grid-area: code; font-size: 1.05rem; padding-top: 0.08rem; }
   .heat-under__row .col-name {
-    min-width: 0;
-    flex-wrap: nowrap;
+    grid-area: name;
+    flex-wrap: wrap;
+    row-gap: 0.12rem;
   }
-  .heat-under__name {
-    font-size: 0.8rem;
-    font-weight: 650;
-  }
-  .heat-under__meta { font-size: 0.66rem; }
   .heat-under__row .col-call,
   .heat-under__row .col-put,
+  .heat-under__row .col-total,
   .heat-under__row .col-lots,
   .heat-under__row .col-ratio {
     display: none;
   }
-  .heat-under__row .col-total {
-    display: block;
-    font-size: 0.86rem;
-    font-weight: 700;
-    color: #f0d7a0;
+  .heat-under__stats {
+    grid-area: stats;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.38rem 0.7rem;
+    padding: 0.42rem 0.45rem 0.48rem;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid rgba(232, 201, 138, 0.1);
   }
-  .heat-under__stats { display: none; }
+  .heat-under__stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .heat-under__stat--span { grid-column: 1 / -1; }
+  .heat-under__stat-lbl {
+    flex-shrink: 0;
+    color: rgba(232, 201, 138, 0.68);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .heat-under__stat-val {
+    min-width: 0;
+    text-align: right;
+    color: rgba(247, 237, 212, 0.88);
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .heat-under__stat--em .heat-under__stat-val {
+    color: #f0d7a0;
+    font-weight: 800;
+    font-size: 0.98rem;
+  }
+  .heat-under__stat--call .heat-under__stat-lbl { color: rgba(248, 113, 113, 0.9); }
+  .heat-under__stat--put .heat-under__stat-lbl { color: rgba(74, 222, 128, 0.9); }
   .heat-under__children { padding-left: 0.35rem; }
   .heat-under__child-head,
   .heat-under__child {
-    grid-template-columns: 1.8rem minmax(0, 1fr) 5.2rem 1.2rem;
-  }
-  .heat-under__child {
-    padding: 0.32rem 0.12rem;
-  }
-  .heat-under__child-main {
-    display: flex;
-    align-items: center;
-    gap: 0.32rem;
-    min-width: 0;
-  }
-  .heat-under__child-main .heat-row__name {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.74rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 5.2rem 1.2rem;
   }
 }
 
@@ -1057,32 +1072,12 @@ onUnmounted(() => {
   .heat-card { padding: 0.9rem 0.8rem 1rem; }
   .heat-filter { grid-template-columns: 2.6rem minmax(0, 1fr); }
   .heat-table__head {
-    grid-template-columns: 2.4rem minmax(0, 1fr) 5.4rem;
-    padding: 0.38rem 0.12rem 0.4rem 1.75rem;
-    font-size: 0.72rem;
+    grid-template-columns: 3.6rem minmax(0, 1fr) 6.6rem;
+    padding-left: 1.9rem;
+    font-size: 0.78rem;
   }
-  .heat-row {
-    grid-template-columns: 1.15rem 1.7rem minmax(0, 1fr) 5.4rem;
-    gap: 0.28rem;
-    padding: 0.34rem 0.08rem;
-    min-height: 2.28rem;
-  }
-  .heat-row__star { font-size: 0.95rem; }
-  .heat-row__rank { font-size: 0.92rem; }
-  .heat-row__main {
-    display: flex;
-    align-items: center;
-    gap: 0.32rem;
-    min-width: 0;
-  }
-  .heat-row__code-line { flex-shrink: 0; }
-  .heat-row__code-line strong { font-size: 0.86rem; }
-  .heat-row__name {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.74rem;
-  }
-  .heat-row__metric { font-size: 0.84rem; }
+  .heat-row { grid-template-columns: 1.3rem 2.4rem minmax(0, 1fr) 6.4rem; }
+  .heat-row__metric { font-size: 0.92rem; }
   .heat-summary {
     flex-direction: column;
     align-items: stretch;
