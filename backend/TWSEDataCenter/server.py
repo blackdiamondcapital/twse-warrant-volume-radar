@@ -10475,6 +10475,19 @@ def warrants_portal_master_search():
     try:
         market = (request.args.get('market') or 'both').strip().lower()
         q = (request.args.get('q') or request.args.get('keyword') or '').strip()
+        # 自選股等：codes=703349,050xxx 一次精確取回，避免前端逐檔搜尋
+        codes_raw = (request.args.get('codes') or '').strip()
+        codes_list: list[str] = []
+        if codes_raw:
+            seen_codes: set[str] = set()
+            for part in codes_raw.replace(';', ',').split(','):
+                code = (part or '').strip().upper()
+                if not code or code in seen_codes:
+                    continue
+                seen_codes.add(code)
+                codes_list.append(code)
+                if len(codes_list) >= 200:
+                    break
         wtype = (request.args.get('type') or '').strip()
         expiry_from = (request.args.get('expiryFrom') or '').strip() or None
         expiry_to = (request.args.get('expiryTo') or '').strip() or None
@@ -10511,6 +10524,8 @@ def warrants_portal_master_search():
         nulls = 'NULLS LAST'
         page = max(1, request.args.get('page', default=1, type=int) or 1)
         page_size = max(10, min(200, request.args.get('pageSize', default=50, type=int) or 50))
+        if codes_list:
+            page_size = max(page_size, min(200, len(codes_list)))
         offset = (page - 1) * page_size
 
         db_manager = DatabaseManager.from_request_args(request.args)
@@ -10526,7 +10541,10 @@ def warrants_portal_master_search():
                     'expiry_date >= CURRENT_DATE',
                 ]
                 params_local: list = []
-                if q:
+                if codes_list:
+                    where.append('UPPER(warrant_code) = ANY(%s)')
+                    params_local.append(codes_list)
+                elif q:
                     q_clause, q_params = _portal_master_search_clause(q)
                     where.append(q_clause)
                     params_local.extend(q_params)
