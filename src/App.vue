@@ -41,6 +41,33 @@ const {
 
 const authStatus = ref('')
 
+const BRAND_BAR_KEY = 'qg-warrant-brand-bar-hidden'
+const brandBarHidden = ref(false)
+
+function readBrandBarHidden() {
+  try {
+    return localStorage.getItem(BRAND_BAR_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function persistBrandBarHidden() {
+  try {
+    localStorage.setItem(BRAND_BAR_KEY, brandBarHidden.value ? '1' : '0')
+  } catch { /* ignore quota / private mode */ }
+}
+
+function hideBrandBar() {
+  brandBarHidden.value = true
+  persistBrandBarHidden()
+}
+
+function showBrandBar() {
+  brandBarHidden.value = false
+  persistBrandBarHidden()
+}
+
 function handleGoogleLogin() {
   const url = buildOAuthStartUrl('google')
   window.location.href = url
@@ -1100,6 +1127,7 @@ watch(heatMarket, async () => {
 })
 
 onMounted(async () => {
+  brandBarHidden.value = readBrandBarHidden()
   const oauth = consumeOAuthCallbackFromUrl()
   if (oauth.error) {
     authStatus.value = `登入失敗：${oauth.error}`
@@ -1122,15 +1150,37 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
+  <div
+    class="app"
+    :class="{
+      'app--results': engineView === 'screener' && showMasterResults,
+      'app--brand-hidden': brandBarHidden,
+    }"
+  >
     <PwaInstallPrompt />
-    <div class="topbar">
-      <div class="home-link" aria-label="QuantGems 權證引擎">
+    <button
+      v-if="brandBarHidden"
+      type="button"
+      class="brand-restore"
+      aria-label="顯示 QuantGems 權證引擎標題"
+      @click="showBrandBar"
+    >
+      <i class="fas fa-chevron-down" aria-hidden="true"></i>
+      <span>QuantGems®</span>
+    </button>
+    <div v-else class="topbar">
+      <button
+        type="button"
+        class="home-link"
+        aria-label="隱藏 QuantGems 權證引擎標題"
+        title="點擊隱藏標題"
+        @click="hideBrandBar"
+      >
         <span class="home-link-brand">QuantGems®</span>
         <span class="home-link-tag">
           <span class="home-link-site">權證引擎</span>
         </span>
-      </div>
+      </button>
       <div class="auth-box">
         <template v-if="isAuthenticated">
           <span class="auth-user">
@@ -1660,9 +1710,53 @@ onUnmounted(() => {
   gap: 10px;
   flex-shrink: 0;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   font-size: 1.42rem;
   line-height: 1;
   color: #f7edd4;
+  cursor: pointer;
+  text-align: left;
+}
+.home-link:hover,
+.home-link:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.home-link:hover .home-link-brand,
+.home-link:hover .home-link-site {
+  color: #fff6dc;
+}
+.brand-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.15rem;
+  padding: 0.28rem 0.72rem;
+  border: 1px solid rgba(232, 201, 138, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0a101c, #05080f);
+  color: #e8c98a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+.brand-restore i {
+  font-size: 0.68rem;
+}
+.brand-restore:hover {
+  border-color: rgba(232, 201, 138, 0.72);
+  color: #f7edd4;
+}
+.app--brand-hidden .engine-nav {
+  top: 0;
+  margin-top: 0.15rem;
 }
 .home-link-brand {
   font-size: inherit;
@@ -2968,6 +3062,14 @@ onUnmounted(() => {
   .engine-nav {
     top: 48px;
     margin-bottom: 0.75rem;
+  }
+  .app--brand-hidden .engine-nav {
+    top: 0;
+  }
+  .brand-restore {
+    margin: 0.28rem 0 0.05rem;
+    padding: 0.22rem 0.62rem;
+    font-size: 0.72rem;
   }
   .engine-nav .nav-item {
     padding: 0.48rem 0.75rem;
