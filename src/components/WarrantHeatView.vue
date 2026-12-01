@@ -612,6 +612,11 @@ onUnmounted(() => {
 .heat-page {
   margin-bottom: 1rem;
 }
+.heat-card {
+  background: linear-gradient(180deg, #0a101c 0%, #05080f 100%);
+  border: 1px solid rgba(232, 201, 138, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
 .heat-card__head {
   display: flex;
   align-items: center;
@@ -650,7 +655,7 @@ onUnmounted(() => {
   height: 2.7rem;
   border-radius: 12px;
   border: 1px solid rgba(232, 201, 138, 0.22);
-  background: linear-gradient(180deg, rgba(22, 32, 52, 0.92), rgba(10, 16, 30, 0.96));
+  background: linear-gradient(180deg, #141e30, #070c14);
   color: rgba(232, 201, 138, 0.72);
   font-size: 1rem;
   font-weight: 800;
@@ -682,23 +687,25 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   max-width: 12.5rem;
-  border-radius: 999px;
-  border: 1px solid rgba(232, 201, 138, 0.95);
-  background: linear-gradient(180deg, #f0d7a0, #c49a52);
-  box-shadow: 0 6px 16px rgba(212, 175, 110, 0.22);
+  border-radius: 12px;
+  border: 1px solid rgba(232, 201, 138, 0.28);
+  background: linear-gradient(180deg, #121b2c, #080c16);
+  box-shadow: none;
 }
 .heat-date select {
   appearance: none;
+  -webkit-appearance: none;
   width: 100%;
-  padding: 0.38rem 2rem 0.38rem 0.9rem;
+  padding: 0.42rem 2rem 0.42rem 0.85rem;
   border: 0;
-  border-radius: 999px;
-  color: #1a140c;
-  font-weight: 800;
+  border-radius: 12px;
+  color: #f7edd4;
+  font-weight: 700;
   font-size: 0.95rem;
-  background: transparent
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%231a140c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E")
-    no-repeat right 0.85rem center;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8c98a' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
   cursor: pointer;
 }
 .heat-chips {
@@ -711,7 +718,7 @@ onUnmounted(() => {
   padding: 0.28rem 0.92rem;
   border-radius: 999px;
   border: 1px solid rgba(232, 201, 138, 0.28);
-  background: linear-gradient(180deg, rgba(22, 32, 52, 0.9), rgba(8, 14, 26, 0.96));
+  background: linear-gradient(180deg, #141e30, #060b14);
   color: rgba(232, 201, 138, 0.78);
   font-size: 0.88rem;
   font-weight: 700;

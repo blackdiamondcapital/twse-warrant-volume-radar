@@ -109,8 +109,6 @@ input:focus, select:focus {
   backdrop-filter: blur(14px);
 }
 
-/* 當日熱度／權證搜尋同款深色金箔卡（避免 scoped 未載入時發白） */
-.heat-card,
 .search-card.panel {
   padding: 0.95rem 1.05rem 1.05rem;
   border-radius: 18px;
@@ -119,6 +117,20 @@ input:focus, select:focus {
     radial-gradient(circle at top left, rgba(232, 201, 138, 0.12), transparent 28%),
     linear-gradient(180deg, rgba(16, 24, 40, 0.98), rgba(7, 12, 24, 0.96));
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 248, 230, 0.08);
+}
+
+/* 當日熱度：實色深底（手機/PWA 不讓半透明疊出灰白感） */
+.heat-page {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #070c18 0%, #04070d 100%);
+}
+.heat-card {
+  padding: 0.95rem 1.05rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid rgba(232, 201, 138, 0.28);
+  background: linear-gradient(180deg, #0a101c 0%, #05080f 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
 }
 
 .muted { color: var(--text-muted); }
