@@ -362,7 +362,7 @@ onUnmounted(() => {
 
 <template>
   <section class="heat-page">
-    <div class="heat-card panel">
+    <div class="heat-card">
       <div class="heat-card__head">
         <div class="heat-card__title">
           <span class="heat-card__icon" aria-hidden="true"><i class="fas fa-fire"></i></span>
@@ -609,17 +609,8 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.heat-page { margin-bottom: 1rem; }
-.heat-card {
-  padding: 1.05rem 1.15rem 1.2rem;
-  border-radius: 22px;
-  border: 1px solid rgba(232, 201, 138, 0.34);
-  background:
-    radial-gradient(circle at top left, rgba(232, 201, 138, 0.14), transparent 30%),
-    linear-gradient(180deg, #141d32 0%, #0a1222 55%, #070d18 100%);
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 248, 230, 0.1);
+.heat-page {
+  margin-bottom: 1rem;
 }
 .heat-card__head {
   display: flex;

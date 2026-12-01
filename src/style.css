@@ -109,6 +109,18 @@ input:focus, select:focus {
   backdrop-filter: blur(14px);
 }
 
+/* 當日熱度／權證搜尋同款深色金箔卡（避免 scoped 未載入時發白） */
+.heat-card,
+.search-card.panel {
+  padding: 0.95rem 1.05rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  background:
+    radial-gradient(circle at top left, rgba(232, 201, 138, 0.12), transparent 28%),
+    linear-gradient(180deg, rgba(16, 24, 40, 0.98), rgba(7, 12, 24, 0.96));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 248, 230, 0.08);
+}
+
 .muted { color: var(--text-muted); }
 .mono { font-variant-numeric: tabular-nums; }
 
