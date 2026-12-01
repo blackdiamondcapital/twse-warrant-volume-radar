@@ -191,8 +191,8 @@ const masterExportIncludeIndex = ref(false)
 const heatSectionOpen = ref(true)
 /** 當日熱度：日期 chip 預設收合，避免大量交易日換行佔滿版面 */
 const heatDatesOpen = ref(false)
-/** 權證搜尋：基本條件預設展開、進階條件預設收合 */
-const basicSectionOpen = ref(true)
+/** 權證搜尋：基本條件與進階條件皆預設收合 */
+const basicSectionOpen = ref(false)
 const advSectionOpen = ref(false)
 const searchWarrantQ = ref('')
 const searchUnderlyingQ = ref('')
