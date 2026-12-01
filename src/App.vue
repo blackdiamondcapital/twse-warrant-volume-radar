@@ -18,7 +18,7 @@ import WarrantWatchlist from './components/WarrantWatchlist.vue'
 import WarrantReturnRanking from './components/WarrantReturnRanking.vue'
 import StockChartECharts from './components/StockChartECharts.vue'
 import PwaInstallPrompt from './components/PwaInstallPrompt.vue'
-import { exportMasterToExcel, fetchMasterRowsUpTo } from './utils/exportMasterExcel.js'
+import { exportMasterToExcel } from './utils/exportMasterExcel.js'
 import { exportHeatToExcel } from './utils/exportHeatExcel.js'
 import { excelDownloadStatus } from './utils/downloadExcel.js'
 import { buildMasterSearchParams } from './utils/masterSearchParams.js'
@@ -211,14 +211,14 @@ const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking', 'watchlist']
 const PAGE_H1 = {
   heat: '台股權證篩選與當日成交熱度',
   search: '權證搜尋',
-  screener: '台股權證總覽：未到期認購認售',
+  screener: '台股權證總覽：Excel 匯出',
   watchlist: '權證自選股',
   ranking: '權證報酬排行',
 }
 const PAGE_LEDE = {
   heat: '查詢台股認購／認售成交熱度，對照上市上櫃排行，找出當日市場焦點權證。',
   search: '依標的、履約價、剩餘天數與成交條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
-  screener: '瀏覽未到期台股權證列表，可切換認購／認售，並依漲跌、成交與剩餘天數排序。',
+  screener: '匯出未到期台股權證主檔（可選個股或含指數類）。',
   watchlist: '集中追蹤關注的認購／認售，搭配技術分析圖表查看收盤與到期日。',
   ranking: '比較台股權證期間報酬，快速找出相對強弱的認購／認售標的。',
 }
@@ -339,40 +339,12 @@ function onHeatStartCarousel(list) {
   return startMasterCarousel()
 }
 
-async function syncMasterCarouselRows() {
+function clearScreenerCarousel() {
   stopCarouselTimer()
   carouselPlaying.value = false
-  carouselSource.value = 'screener'
-
-  if (!masterTotal.value) {
-    masterCarouselRows.value = []
-    carouselIndex.value = 0
-    return
-  }
-
-  const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
-  let rows = []
-
-  if (masterTotal.value <= filters.pageSize) {
-    rows = masterRows.value
-  } else {
-    try {
-      rows = await fetchMasterRowsUpTo(filters, numOrUndef, limit)
-    } catch {
-      rows = masterRows.value
-    }
-  }
-
-  masterCarouselRows.value = rows.slice(0, limit)
-
-  if (selected.value?.warrant_code) {
-    const idx = masterCarouselRows.value.findIndex(
-      (r) => r.warrant_code === selected.value.warrant_code,
-    )
-    carouselIndex.value = idx >= 0 ? idx : 0
-  } else {
-    carouselIndex.value = 0
-  }
+  masterCarouselRows.value = []
+  carouselIndex.value = 0
+  if (carouselSource.value === 'screener') carouselSource.value = ''
 }
 
 async function goCarouselIndex(nextIndex, { openChart = false } = {}) {
@@ -521,13 +493,9 @@ async function loadMaster() {
   } finally {
     if (loadRequestId === masterLoadRequestId) {
       loadingMaster.value = false
-      if (masterTotal.value > 0) void syncMasterCarouselRows()
-      else {
-        masterCarouselRows.value = []
-        carouselIndex.value = 0
-        carouselSource.value = ''
-        stopCarouselTimer()
-        carouselPlaying.value = false
+      // 權證總覽／搜尋結果不使用輪播（輪播保留給熱度／自選／排行）
+      if (carouselSource.value === 'screener' || engineView.value === 'screener') {
+        clearScreenerCarousel()
       }
     }
   }
@@ -841,8 +809,8 @@ function setEngineView(view) {
   engineView.value = view
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (view === 'search') syncSearchBoxesFromQ()
-  if (view === 'screener' && !showMasterResults.value && masterScreenerOpen.value) {
-    loadMaster()
+  if (view === 'screener' && !showMasterResults.value) {
+    clearScreenerCarousel()
   }
 }
 
@@ -913,19 +881,13 @@ function backToSearch() {
   showMasterResults.value = false
   engineView.value = 'search'
   syncSearchBoxesFromQ()
-  stopCarouselTimer()
-  carouselPlaying.value = false
-  masterCarouselRows.value = []
-  carouselIndex.value = 0
-  carouselSource.value = ''
+  clearScreenerCarousel()
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
-  if (!showMasterResults.value || masterCarouselRows.value.length <= 1) {
-    applyCarouselList(masterRows.value, row, 'screener')
-  }
+  clearScreenerCarousel()
   await selectWarrant(row)
 }
 
@@ -933,20 +895,6 @@ function setMasterType(type) {
   if (filters.type === type) return
   filters.type = type
   filters.page = 1
-  if (engineView.value === 'screener' && !showMasterResults.value) {
-    loadMaster()
-  }
-}
-
-async function onOverviewSearch() {
-  filters.page = 1
-  await loadMaster()
-}
-
-function clearOverviewQuery() {
-  filters.q = ''
-  filters.page = 1
-  if (engineView.value === 'screener' && !showMasterResults.value) loadMaster()
 }
 
 function onOverviewIncludeIndex(value) {
@@ -970,11 +918,40 @@ async function onExportMaster() {
   const scopeLabel = includeIndex ? '未到期權證（含指數類）' : '未到期個股權證'
   statusText.value = '請選擇儲存位置（預設桌面）…'
   try {
+    // 權證總覽：匯出全市場未到期主檔，不受搜尋頁殘留條件影響
+    const overviewOnly = engineView.value === 'screener' && !showMasterResults.value
+    const exportFilters = overviewOnly
+      ? {
+          ...filters,
+          q: '',
+          type: '',
+          market: 'both',
+          expiryFrom: '',
+          expiryTo: '',
+          closeMin: '',
+          closeMax: '',
+          exerciseMin: '',
+          exerciseMax: '',
+          ratioMin: '',
+          ratioMax: '',
+          volumeMin: '',
+          volumeMax: '',
+          turnoverMin: '',
+          turnoverMax: '',
+          issuanceMin: '',
+          issuanceMax: '',
+          changePctMin: '',
+          changePctMax: '',
+          daysMin: '',
+          daysMax: '',
+          page: 1,
+        }
+      : filters
     let presetRows = null
-    if (masterTotal.value > 0 && masterTotal.value <= filters.pageSize) {
+    if (!overviewOnly && masterTotal.value > 0 && masterTotal.value <= filters.pageSize) {
       presetRows = masterRows.value
     }
-    const { count, method } = await exportMasterToExcel(filters, numOrUndef, {
+    const { count, method } = await exportMasterToExcel(exportFilters, numOrUndef, {
       rows: presetRows || undefined,
       compact: true,
       individualStockOnly: !includeIndex,
@@ -1137,9 +1114,6 @@ onMounted(async () => {
   await Promise.all([loadStats(), loadDates()])
   await loadRankings()
   if (engineView.value === 'search') syncSearchBoxesFromQ()
-  if (engineView.value === 'screener' && masterScreenerOpen.value && !showMasterResults.value) {
-    await loadMaster()
-  }
 })
 
 onUnmounted(() => {
@@ -1516,32 +1490,15 @@ onUnmounted(() => {
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
     <div class="workspace">
       <MasterScreener
-        :rows="masterRows"
-        :total="masterTotal"
+        :rows="[]"
+        :total="0"
         :stats-total="stats?.total_master || 0"
-        :page="filters.page"
-        :page-size="filters.pageSize"
-        :loading="loadingMaster"
+        :loading="false"
         :exporting="exportingMaster"
         :export-include-index="masterExportIncludeIndex"
-        :selected-code="selected?.warrant_code || ''"
-        :sort="filters.sort"
-        :sort-dir="filters.sortDir"
         :open="true"
-        :starred-codes="watchlistCodes"
-        :query="filters.q"
-        :warrant-type="filters.type"
-        :sort-options="MASTER_SORT_OPTIONS.filter((opt) => opt.key !== 'close')"
-        @select="selectMasterWarrant"
-        @sort="setMasterSort"
-        @page="onPage"
         @export="onExportMaster"
         @update:export-include-index="onOverviewIncludeIndex"
-        @toggle-star="onToggleWatchlist"
-        @update:query="filters.q = $event"
-        @search="onOverviewSearch"
-        @set-type="setMasterType"
-        @clear-query="clearOverviewQuery"
       />
     </div>
     </template>
@@ -1631,34 +1588,6 @@ onUnmounted(() => {
           @update:export-include-index="masterExportIncludeIndex = $event"
           @toggle-star="onToggleWatchlist"
         />
-
-        <div v-if="masterCarouselEnabled" class="carousel-bar panel carousel-bar--mobile">
-          <div class="carousel-bar-main">
-            <span class="carousel-indicator">
-              輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
-            </span>
-            <p v-if="carouselCurrentRow" class="carousel-current">
-              <span class="mono">{{ carouselLabelCode }}</span>
-              {{ carouselLabelName }}
-            </p>
-          </div>
-          <div class="carousel-btns">
-            <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
-            <button
-              type="button"
-              class="carousel-btn carousel-btn--play"
-              :class="{ active: carouselPlaying }"
-              @click="onCarouselToggle"
-            >{{ carouselPlaying ? '暫停' : '播放' }}</button>
-            <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
-            <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
-              全螢幕圖
-            </button>
-            <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
-              開始輪播
-            </button>
-          </div>
-        </div>
       </section>
     </template>
 
@@ -1689,7 +1618,7 @@ onUnmounted(() => {
         :warrant-info="detail"
         period="1D"
         :fullscreen-search-enabled="false"
-        :carousel-enabled="masterCarouselEnabled"
+        :carousel-enabled="masterCarouselEnabled && engineView !== 'screener'"
         :carousel-index="carouselIndex"
         :carousel-length="masterCarouselRows.length"
         :carousel-playing="carouselPlaying"
