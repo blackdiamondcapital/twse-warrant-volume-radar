@@ -15,12 +15,23 @@ const emit = defineEmits(['select', 'changed'])
 
 const query = ref('')
 const loading = ref(false)
+const loadDone = ref(0)
+const loadTotal = ref(0)
 const adding = ref(false)
 const errorText = ref('')
 const rows = ref([])
 
+/** Avoid hammering master search when falling back to per-code lookup. */
+const LOOKUP_CONCURRENCY = 6
+let loadRequestId = 0
+
 const limits = computed(() => getWatchlistLimitsForUser(props.user))
 const countLabel = computed(() => `${props.codes.length} / ${limits.value.maxPerGroup} 檔`)
+const loadingLabel = computed(() => {
+  if (!loadTotal.value) return '載入自選股…'
+  if (loadDone.value <= 0) return `載入自選股…（${loadTotal.value} 檔）`
+  return `載入自選股… ${Math.min(loadDone.value, loadTotal.value)} / ${loadTotal.value}`
+})
 
 function sortNum(v) {
   if (v == null || v === '') return null
@@ -57,51 +68,146 @@ function changeToneClass(n) {
   return v > 0 ? 'ch-up' : 'ch-down'
 }
 
+function sortByWatchlistOrder(list, codes) {
+  const order = new Map(codes.map((c, i) => [c.toUpperCase(), i]))
+  return [...list].sort(
+    (a, b) =>
+      (order.get(String(a.warrant_code).toUpperCase()) ?? 0)
+      - (order.get(String(b.warrant_code).toUpperCase()) ?? 0),
+  )
+}
+
+function masterList(data) {
+  return data?.rows || data?.data || []
+}
+
+/**
+ * Prefer one batch request (`codes=`). If the API ignores `codes` and returns
+ * unrelated market rows, fall back to parallel per-code lookup.
+ *
+ * Avoid sort=volume: that forces a full-market price window join and was the
+ * main reason 「載入自選股」felt so slow with N sequential calls.
+ */
+async function fetchWatchlistBatch(codes) {
+  const data = await fetchMasterSearch({
+    codes: codes.join(','),
+    page: 1,
+    pageSize: Math.min(200, Math.max(codes.length, 10)),
+    sort: 'code',
+    sortDir: 'asc',
+  })
+  const list = masterList(data)
+  const wanted = new Set(codes.map((c) => c.toUpperCase()))
+  const matched = []
+  let foreign = 0
+  for (const row of list) {
+    const code = String(row?.warrant_code || '').toUpperCase()
+    if (!code) continue
+    if (wanted.has(code)) matched.push(row)
+    else foreign += 1
+  }
+  // Backend ignored codes → page of unrelated warrants
+  if (foreign > 0 && matched.length < codes.length) {
+    return null
+  }
+  return matched
+}
+
+async function mapPool(items, concurrency, worker) {
+  const results = new Array(items.length)
+  let next = 0
+  async function run() {
+    while (next < items.length) {
+      const idx = next
+      next += 1
+      results[idx] = await worker(items[idx], idx)
+    }
+  }
+  const n = Math.max(1, Math.min(concurrency, items.length))
+  await Promise.all(Array.from({ length: n }, () => run()))
+  return results
+}
+
 async function loadRows() {
   const codes = (props.codes || []).map((c) => String(c).trim()).filter(Boolean)
+  const requestId = ++loadRequestId
   if (!codes.length) {
     rows.value = []
     errorText.value = ''
+    loading.value = false
+    loadDone.value = 0
+    loadTotal.value = 0
     return
   }
+
   loading.value = true
+  loadDone.value = 0
+  loadTotal.value = codes.length
   errorText.value = ''
+
   try {
-    const found = []
-    const missing = []
-    for (const code of codes) {
-      try {
-        const data = await fetchMasterSearch({
-          q: code,
-          page: 1,
-          pageSize: 8,
-          sort: 'volume',
-          sortDir: 'desc',
-        })
-        const list = data.rows || data.data || []
-        const exact = list.find(
-          (row) => String(row.warrant_code || '').toUpperCase() === code.toUpperCase(),
-        )
-        if (exact) found.push(exact)
-        else missing.push(code)
-      } catch {
-        missing.push(code)
-      }
+    let found = null
+    try {
+      found = await fetchWatchlistBatch(codes)
+    } catch {
+      found = null
     }
-    const order = new Map(codes.map((c, i) => [c.toUpperCase(), i]))
-    found.sort(
-      (a, b) =>
-        (order.get(String(a.warrant_code).toUpperCase()) ?? 0)
-        - (order.get(String(b.warrant_code).toUpperCase()) ?? 0),
-    )
-    rows.value = found
+    if (requestId !== loadRequestId) return
+
+    let missing = []
+    if (found) {
+      loadDone.value = codes.length
+      const have = new Set(found.map((r) => String(r.warrant_code || '').toUpperCase()))
+      missing = codes.filter((c) => !have.has(c.toUpperCase()))
+      rows.value = sortByWatchlistOrder(found, codes)
+    } else {
+      const progressive = []
+      const result = await mapPool(codes, LOOKUP_CONCURRENCY, async (code) => {
+        if (requestId !== loadRequestId) return { code, row: null }
+        try {
+          const data = await fetchMasterSearch({
+            q: code,
+            page: 1,
+            pageSize: 8,
+            // Cheap sort: prices still filled for the small result set, without
+            // scanning windowed trade history for the whole market.
+            sort: 'code',
+            sortDir: 'asc',
+          })
+          if (requestId !== loadRequestId) return { code, row: null }
+          const list = masterList(data)
+          const exact = list.find(
+            (row) => String(row.warrant_code || '').toUpperCase() === code.toUpperCase(),
+          ) || null
+          if (exact) {
+            progressive.push(exact)
+            rows.value = sortByWatchlistOrder(progressive, codes)
+          }
+          return { code, row: exact }
+        } catch {
+          return { code, row: null }
+        } finally {
+          if (requestId === loadRequestId) loadDone.value += 1
+        }
+      })
+      if (requestId !== loadRequestId) return
+      const ok = []
+      missing = []
+      for (const item of result) {
+        if (item?.row) ok.push(item.row)
+        else if (item?.code) missing.push(item.code)
+      }
+      rows.value = sortByWatchlistOrder(ok, codes)
+    }
+
     if (missing.length) {
       errorText.value = `有 ${missing.length} 檔暫找不到主檔：${missing.slice(0, 6).join('、')}`
     }
   } catch (err) {
+    if (requestId !== loadRequestId) return
     errorText.value = err.message || '載入自選股失敗'
   } finally {
-    loading.value = false
+    if (requestId === loadRequestId) loading.value = false
   }
 }
 
@@ -115,10 +221,10 @@ async function addFromQuery() {
       q,
       page: 1,
       pageSize: 12,
-      sort: 'volume',
-      sortDir: 'desc',
+      sort: 'code',
+      sortDir: 'asc',
     })
-    const list = data.rows || data.data || []
+    const list = masterList(data)
     const upper = q.toUpperCase()
     const exact = list.find((row) => String(row.warrant_code || '').toUpperCase() === upper)
       || list.find((row) => String(row.underlying_code || '') === q)
@@ -179,10 +285,11 @@ onMounted(loadRows)
     </div>
     <p v-if="errorText" class="wl-msg muted">{{ errorText }}</p>
     <div class="wl-body panel">
-      <div v-if="loading" class="empty muted">載入自選股…</div>
+      <div v-if="loading && !rows.length" class="empty muted">{{ loadingLabel }}</div>
       <div v-else-if="!codes.length" class="empty muted">尚未加入權證。從熱度／總覽點星號，或在上方輸入代號。</div>
       <div v-else-if="!rows.length" class="empty muted">自選股主檔載入中或暫時找不到資料。</div>
       <div v-else class="table-wrap">
+        <p v-if="loading" class="wl-progress muted">{{ loadingLabel }}</p>
         <table class="data">
           <thead>
             <tr>
@@ -249,6 +356,7 @@ onMounted(loadRows)
 }
 .wl-add input { flex: 1; min-width: 12rem; }
 .wl-msg { margin: 0; font-size: 0.82rem; }
+.wl-progress { margin: 0 0 0.65rem; font-size: 0.82rem; }
 .empty { padding: 1.6rem 0.5rem; text-align: center; }
 .star-cell { width: 2.2rem; }
 .star-btn {
