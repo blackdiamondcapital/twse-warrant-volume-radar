@@ -41,31 +41,31 @@ const {
 
 const authStatus = ref('')
 
-const BRAND_BAR_KEY = 'qg-warrant-brand-bar-hidden'
-const brandBarHidden = ref(false)
+const AUTH_NAME_KEY = 'qg-warrant-auth-name-hidden'
+const authNameHidden = ref(false)
 
-function readBrandBarHidden() {
+function readAuthNameHidden() {
   try {
-    return localStorage.getItem(BRAND_BAR_KEY) === '1'
+    return localStorage.getItem(AUTH_NAME_KEY) === '1'
   } catch {
     return false
   }
 }
 
-function persistBrandBarHidden() {
+function persistAuthNameHidden() {
   try {
-    localStorage.setItem(BRAND_BAR_KEY, brandBarHidden.value ? '1' : '0')
+    localStorage.setItem(AUTH_NAME_KEY, authNameHidden.value ? '1' : '0')
   } catch { /* ignore quota / private mode */ }
 }
 
-function hideBrandBar() {
-  brandBarHidden.value = true
-  persistBrandBarHidden()
+function hideAuthName() {
+  authNameHidden.value = true
+  persistAuthNameHidden()
 }
 
-function showBrandBar() {
-  brandBarHidden.value = false
-  persistBrandBarHidden()
+function showAuthName() {
+  authNameHidden.value = false
+  persistAuthNameHidden()
 }
 
 function handleGoogleLogin() {
@@ -1127,7 +1127,7 @@ watch(heatMarket, async () => {
 })
 
 onMounted(async () => {
-  brandBarHidden.value = readBrandBarHidden()
+  authNameHidden.value = readAuthNameHidden()
   const oauth = consumeOAuthCallbackFromUrl()
   if (oauth.error) {
     authStatus.value = `登入失敗：${oauth.error}`
@@ -1150,43 +1150,38 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    class="app"
-    :class="{
-      'app--results': engineView === 'screener' && showMasterResults,
-      'app--brand-hidden': brandBarHidden,
-    }"
-  >
+  <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
     <PwaInstallPrompt />
-    <button
-      v-if="brandBarHidden"
-      type="button"
-      class="brand-restore"
-      aria-label="顯示 QuantGems 權證引擎標題"
-      @click="showBrandBar"
-    >
-      <i class="fas fa-chevron-down" aria-hidden="true"></i>
-      <span>QuantGems®</span>
-    </button>
-    <div v-else class="topbar">
-      <button
-        type="button"
-        class="home-link"
-        aria-label="隱藏 QuantGems 權證引擎標題"
-        title="點擊隱藏標題"
-        @click="hideBrandBar"
-      >
+    <div class="topbar">
+      <div class="home-link" aria-label="QuantGems 權證引擎">
         <span class="home-link-brand">QuantGems®</span>
         <span class="home-link-tag">
           <span class="home-link-site">權證引擎</span>
         </span>
-      </button>
+      </div>
       <div class="auth-box">
         <template v-if="isAuthenticated">
-          <span class="auth-user">
-            <span class="auth-name" :title="displayName">{{ displayName }}</span>
+          <button
+            v-if="authNameHidden"
+            type="button"
+            class="auth-name-restore"
+            aria-label="顯示帳號名稱"
+            title="顯示帳號"
+            @click="showAuthName"
+          >
+            <i class="fas fa-user" aria-hidden="true"></i>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="auth-user"
+            :title="`${displayName}，點擊隱藏名稱`"
+            aria-label="隱藏帳號名稱"
+            @click="hideAuthName"
+          >
+            <span class="auth-name">{{ displayName }}</span>
             <span class="plan-pill">{{ planLabel }}</span>
-          </span>
+          </button>
         </template>
         <template v-else>
           <button type="button" class="btn-auth google" @click="handleGoogleLogin">
@@ -1710,53 +1705,9 @@ onUnmounted(() => {
   gap: 10px;
   flex-shrink: 0;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
   font-size: 1.42rem;
   line-height: 1;
   color: #f7edd4;
-  cursor: pointer;
-  text-align: left;
-}
-.home-link:hover,
-.home-link:hover:not(:disabled) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-.home-link:hover .home-link-brand,
-.home-link:hover .home-link-site {
-  color: #fff6dc;
-}
-.brand-restore {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.35rem 0 0.15rem;
-  padding: 0.28rem 0.72rem;
-  border: 1px solid rgba(232, 201, 138, 0.28);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #0a101c, #05080f);
-  color: #e8c98a;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
-}
-.brand-restore i {
-  font-size: 0.68rem;
-}
-.brand-restore:hover {
-  border-color: rgba(232, 201, 138, 0.72);
-  color: #f7edd4;
-}
-.app--brand-hidden .engine-nav {
-  top: 0;
-  margin-top: 0.15rem;
 }
 .home-link-brand {
   font-size: inherit;
@@ -1871,9 +1822,41 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  margin: 0;
+  padding: 0.12rem 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   font-size: 0.88rem;
   min-width: 0;
   max-width: 12rem;
+  cursor: pointer;
+  text-align: right;
+}
+.auth-user:hover,
+.auth-user:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.auth-name-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #121b2c, #080c16);
+  color: #e8c98a;
+  cursor: pointer;
+}
+.auth-name-restore:hover,
+.auth-name-restore:hover:not(:disabled) {
+  border-color: rgba(232, 201, 138, 0.75);
+  color: #f7edd4;
+  background: linear-gradient(180deg, #1a2438, #0a101c);
 }
 .auth-name {
   color: var(--text);
@@ -3062,14 +3045,6 @@ onUnmounted(() => {
   .engine-nav {
     top: 48px;
     margin-bottom: 0.75rem;
-  }
-  .app--brand-hidden .engine-nav {
-    top: 0;
-  }
-  .brand-restore {
-    margin: 0.28rem 0 0.05rem;
-    padding: 0.22rem 0.62rem;
-    font-size: 0.72rem;
   }
   .engine-nav .nav-item {
     padding: 0.48rem 0.75rem;
