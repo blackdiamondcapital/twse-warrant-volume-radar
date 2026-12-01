@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { fetchMasterSearch } from '../api'
+import { fetchMasterDetail, fetchMasterSearch } from '../api'
 import { warrantTypeLabel, isPutWarrant } from '../utils/warrantDisplay.js'
 import { getWatchlistLimitsForUser } from '../utils/planAccess.js'
 import { toggleWarrantWatchlist } from '../utils/warrantWatchlist.js'
@@ -78,12 +78,73 @@ function sortByWatchlistOrder(list, codes) {
 }
 
 function masterList(data) {
-  return data?.rows || data?.data || []
+  // portal/master uses `data`; some sibling endpoints use `rows`
+  if (Array.isArray(data?.data)) return data.data
+  if (Array.isArray(data?.rows)) return data.rows
+  return []
+}
+
+function dedupeByWarrantCode(list) {
+  const seen = new Set()
+  const out = []
+  for (const row of list || []) {
+    const code = String(row?.warrant_code || '').toUpperCase()
+    if (!code || seen.has(code)) continue
+    seen.add(code)
+    out.push(row)
+  }
+  return out
+}
+
+function placeholderRow(code) {
+  return {
+    market: '',
+    warrant_code: code,
+    warrant_name: '（主檔暫無資料）',
+    warrant_type: '',
+    underlying_code: '',
+    underlying_name: '',
+    close_price: null,
+    price_change: null,
+    change_pct: null,
+    _placeholder: true,
+  }
+}
+
+function detailToWatchlistRow(detail, code) {
+  const row = detail?.data && typeof detail.data === 'object' ? detail.data : detail
+  if (!row || typeof row !== 'object') return null
+  const warrantCode = String(row.warrant_code || code || '').trim()
+  if (!warrantCode) return null
+  const close = row.close_price ?? row.latest_close_price ?? null
+  const change = row.price_change ?? row.latest_price_change ?? null
+  let changePct = row.change_pct
+  if (changePct == null && close != null && change != null) {
+    const prev = Number(close) - Number(change)
+    if (Number.isFinite(prev) && prev !== 0) changePct = (Number(change) / prev) * 100
+  }
+  return {
+    market: row.market || '',
+    warrant_code: warrantCode,
+    warrant_name: row.warrant_name || '',
+    warrant_type: row.warrant_type || '',
+    warrant_category: row.warrant_category || '',
+    underlying_code: row.underlying_code || '',
+    underlying_name: row.underlying_name || '',
+    expiry_date: row.expiry_date || null,
+    days_to_expiry: row.days_to_expiry ?? null,
+    close_price: close,
+    latest_trade_date: row.latest_trade_date || null,
+    turnover: row.turnover ?? row.latest_turnover ?? null,
+    volume: row.volume ?? row.latest_volume ?? null,
+    price_change: change,
+    change_pct: changePct,
+  }
 }
 
 /**
  * Prefer one batch request (`codes=`). If the API ignores `codes` and returns
- * unrelated market rows, fall back to parallel per-code lookup.
+ * unrelated market rows, return null so caller can fall back.
  *
  * Avoid sort=volume: that forces a full-market price window join and was the
  * main reason 「載入自選股」felt so slow with N sequential calls.
@@ -92,9 +153,11 @@ async function fetchWatchlistBatch(codes) {
   const data = await fetchMasterSearch({
     codes: codes.join(','),
     page: 1,
-    pageSize: Math.min(200, Math.max(codes.length, 10)),
+    // both markets may return two rows per code; keep headroom without a heavy join
+    pageSize: Math.min(200, Math.max(codes.length * 2, 10)),
     sort: 'code',
     sortDir: 'asc',
+    excludeExpired: 0,
   })
   const list = masterList(data)
   const wanted = new Set(codes.map((c) => c.toUpperCase()))
@@ -106,11 +169,9 @@ async function fetchWatchlistBatch(codes) {
     if (wanted.has(code)) matched.push(row)
     else foreign += 1
   }
-  // Backend ignored codes → page of unrelated warrants
-  if (foreign > 0 && matched.length < codes.length) {
-    return null
-  }
-  return matched
+  // Backend ignored codes → page of unrelated warrants (never trust partial luck)
+  if (foreign > 0) return null
+  return dedupeByWarrantCode(matched)
 }
 
 async function mapPool(items, concurrency, worker) {
@@ -126,6 +187,66 @@ async function mapPool(items, concurrency, worker) {
   const n = Math.max(1, Math.min(concurrency, items.length))
   await Promise.all(Array.from({ length: n }, () => run()))
   return results
+}
+
+async function lookupOneCode(code) {
+  // Detail API does not exclude expired masters — important for 自選股.
+  try {
+    const detail = await fetchMasterDetail(code)
+    const row = detailToWatchlistRow(detail, code)
+    if (row) return row
+  } catch {
+    /* try search below */
+  }
+  try {
+    const data = await fetchMasterSearch({
+      q: code,
+      page: 1,
+      pageSize: 8,
+      sort: 'code',
+      sortDir: 'asc',
+      excludeExpired: 0,
+    })
+    const list = masterList(data)
+    return list.find(
+      (row) => String(row.warrant_code || '').toUpperCase() === code.toUpperCase(),
+    ) || null
+  } catch {
+    return null
+  }
+}
+
+async function fillMissingCodes(codes, haveRows, requestId, { progressive = false } = {}) {
+  const have = new Set(haveRows.map((r) => String(r.warrant_code || '').toUpperCase()))
+  const missing = codes.filter((c) => !have.has(c.toUpperCase()))
+  if (!missing.length) return { rows: haveRows, missing: [] }
+
+  const progressiveList = progressive ? [...haveRows] : null
+  const result = await mapPool(missing, LOOKUP_CONCURRENCY, async (code) => {
+    if (requestId !== loadRequestId) return { code, row: null }
+    try {
+      const row = await lookupOneCode(code)
+      if (requestId !== loadRequestId) return { code, row: null }
+      if (row && progressiveList) {
+        progressiveList.push(row)
+        rows.value = sortByWatchlistOrder(dedupeByWarrantCode(progressiveList), codes)
+      }
+      return { code, row }
+    } catch {
+      return { code, row: null }
+    } finally {
+      if (requestId === loadRequestId) loadDone.value += 1
+    }
+  })
+  if (requestId !== loadRequestId) return { rows: haveRows, missing }
+
+  const ok = [...haveRows]
+  const stillMissing = []
+  for (const item of result) {
+    if (item?.row) ok.push(item.row)
+    else if (item?.code) stillMissing.push(item.code)
+  }
+  return { rows: dedupeByWarrantCode(ok), missing: stillMissing }
 }
 
 async function loadRows() {
@@ -154,55 +275,43 @@ async function loadRows() {
     }
     if (requestId !== loadRequestId) return
 
+    let merged = []
     let missing = []
-    if (found) {
-      loadDone.value = codes.length
-      const have = new Set(found.map((r) => String(r.warrant_code || '').toUpperCase()))
+
+    if (found != null) {
+      // Batch trusted (no foreign rows). Still look up any missing codes —
+      // empty array is truthy in JS and previously skipped fallback entirely.
+      merged = sortByWatchlistOrder(found, codes)
+      rows.value = merged
+      const have = new Set(merged.map((r) => String(r.warrant_code || '').toUpperCase()))
       missing = codes.filter((c) => !have.has(c.toUpperCase()))
-      rows.value = sortByWatchlistOrder(found, codes)
-    } else {
-      const progressive = []
-      const result = await mapPool(codes, LOOKUP_CONCURRENCY, async (code) => {
-        if (requestId !== loadRequestId) return { code, row: null }
-        try {
-          const data = await fetchMasterSearch({
-            q: code,
-            page: 1,
-            pageSize: 8,
-            // Cheap sort: prices still filled for the small result set, without
-            // scanning windowed trade history for the whole market.
-            sort: 'code',
-            sortDir: 'asc',
-          })
-          if (requestId !== loadRequestId) return { code, row: null }
-          const list = masterList(data)
-          const exact = list.find(
-            (row) => String(row.warrant_code || '').toUpperCase() === code.toUpperCase(),
-          ) || null
-          if (exact) {
-            progressive.push(exact)
-            rows.value = sortByWatchlistOrder(progressive, codes)
-          }
-          return { code, row: exact }
-        } catch {
-          return { code, row: null }
-        } finally {
-          if (requestId === loadRequestId) loadDone.value += 1
-        }
-      })
-      if (requestId !== loadRequestId) return
-      const ok = []
-      missing = []
-      for (const item of result) {
-        if (item?.row) ok.push(item.row)
-        else if (item?.code) missing.push(item.code)
+      loadDone.value = Math.max(0, codes.length - missing.length)
+      if (missing.length) {
+        const filled = await fillMissingCodes(codes, merged, requestId, { progressive: true })
+        if (requestId !== loadRequestId) return
+        merged = filled.rows
+        missing = filled.missing
+      } else {
+        loadDone.value = codes.length
       }
-      rows.value = sortByWatchlistOrder(ok, codes)
+    } else {
+      loadDone.value = 0
+      const filled = await fillMissingCodes(codes, [], requestId, { progressive: true })
+      if (requestId !== loadRequestId) return
+      merged = filled.rows
+      missing = filled.missing
     }
 
+    // Keep a visible placeholder for still-missing codes so 「選兩檔」不會只剩一列
     if (missing.length) {
+      const have = new Set(merged.map((r) => String(r.warrant_code || '').toUpperCase()))
+      for (const code of codes) {
+        if (!have.has(code.toUpperCase())) merged.push(placeholderRow(code))
+      }
       errorText.value = `有 ${missing.length} 檔暫找不到主檔：${missing.slice(0, 6).join('、')}`
     }
+
+    rows.value = sortByWatchlistOrder(dedupeByWarrantCode(merged), codes)
   } catch (err) {
     if (requestId !== loadRequestId) return
     errorText.value = err.message || '載入自選股失敗'
@@ -305,9 +414,9 @@ onMounted(loadRows)
           <tbody>
             <tr
               v-for="row in rows"
-              :key="`${row.market}-${row.warrant_code}`"
-              :class="{ selected: selectedCode === row.warrant_code }"
-              @click="emit('select', row, rows)"
+              :key="`${row.market || 'na'}-${row.warrant_code}`"
+              :class="{ selected: selectedCode === row.warrant_code, placeholder: row._placeholder }"
+              @click="!row._placeholder && emit('select', row, rows.filter((r) => !r._placeholder))"
             >
               <td class="star-cell">
                 <button type="button" class="star-btn is-on" title="移出自選" @click.stop="removeCode(row.warrant_code)">★</button>
@@ -370,4 +479,11 @@ onMounted(loadRows)
 .ch-up { color: #f87171; font-weight: 650; }
 .ch-down { color: #4ade80; font-weight: 650; }
 .tag { margin-left: 0.35rem; }
+tr.placeholder {
+  opacity: 0.72;
+  cursor: default;
+}
+tr.placeholder td {
+  color: #9aa7b5;
+}
 </style>

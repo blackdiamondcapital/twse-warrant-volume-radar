@@ -10476,18 +10476,47 @@ def warrants_portal_master_search():
         market = (request.args.get('market') or 'both').strip().lower()
         q = (request.args.get('q') or request.args.get('keyword') or '').strip()
         # 自選股等：codes=703349,050xxx 一次精確取回，避免前端逐檔搜尋
-        codes_raw = (request.args.get('codes') or '').strip()
+        # 支援 codes=A,B 與 codes=A&codes=B；統一 trim + upper，避免漏檔
         codes_list: list[str] = []
-        if codes_raw:
-            seen_codes: set[str] = set()
-            for part in codes_raw.replace(';', ',').split(','):
-                code = (part or '').strip().upper()
-                if not code or code in seen_codes:
-                    continue
-                seen_codes.add(code)
-                codes_list.append(code)
-                if len(codes_list) >= 200:
-                    break
+        seen_codes: set[str] = set()
+
+        def _push_code(raw: str) -> None:
+            code = (raw or '').strip().upper()
+            if not code or code in seen_codes:
+                return
+            seen_codes.add(code)
+            codes_list.append(code)
+
+        for raw in request.args.getlist('codes'):
+            if raw is None:
+                continue
+            text = str(raw).strip()
+            if not text:
+                continue
+            if ',' in text or ';' in text:
+                for part in text.replace(';', ',').split(','):
+                    _push_code(part)
+                    if len(codes_list) >= 200:
+                        break
+            else:
+                _push_code(text)
+            if len(codes_list) >= 200:
+                break
+        if not codes_list:
+            codes_raw = (request.args.get('codes') or '').strip()
+            if codes_raw:
+                for part in codes_raw.replace(';', ',').split(','):
+                    _push_code(part)
+                    if len(codes_list) >= 200:
+                        break
+        # 精確 codes 查詢預設含已到期（自選股仍應看得到）；一般搜尋維持排除到期
+        exclude_expired_arg = request.args.get('excludeExpired')
+        if exclude_expired_arg is None:
+            exclude_expired = not bool(codes_list)
+        else:
+            exclude_expired = str(exclude_expired_arg).strip().lower() not in (
+                '0', 'false', 'no', 'off',
+            )
         wtype = (request.args.get('type') or '').strip()
         expiry_from = (request.args.get('expiryFrom') or '').strip() or None
         expiry_to = (request.args.get('expiryTo') or '').strip() or None
@@ -10525,7 +10554,9 @@ def warrants_portal_master_search():
         page = max(1, request.args.get('page', default=1, type=int) or 1)
         page_size = max(10, min(200, request.args.get('pageSize', default=50, type=int) or 50))
         if codes_list:
-            page_size = max(page_size, min(200, len(codes_list)))
+            # market=both 用 UNION ALL，同一代號可能各市場各一列；預留空間避免 LIMIT 切掉第二檔
+            market_factor = 2 if market == 'both' else 1
+            page_size = max(page_size, min(200, max(len(codes_list) * market_factor, len(codes_list))))
         offset = (page - 1) * page_size
 
         db_manager = DatabaseManager.from_request_args(request.args)
@@ -10536,14 +10567,18 @@ def warrants_portal_master_search():
             cur = db_manager.connection.cursor()
 
             def build_branch(from_sql: str, issuance_col: str = 'issuance_units_thousand'):
-                where = [
-                    'expiry_date IS NOT NULL',
-                    'expiry_date >= CURRENT_DATE',
-                ]
+                where: list[str] = []
                 params_local: list = []
+                if exclude_expired:
+                    where.extend([
+                        'expiry_date IS NOT NULL',
+                        'expiry_date >= CURRENT_DATE',
+                    ])
                 if codes_list:
-                    where.append('UPPER(warrant_code) = ANY(%s)')
-                    params_local.append(codes_list)
+                    # 用 IN (%s,%s,…) 而非 ANY(array)：避免部分環境 array 適配只命中部分代號
+                    placeholders = ','.join(['%s'] * len(codes_list))
+                    where.append(f'UPPER(TRIM(warrant_code)) IN ({placeholders})')
+                    params_local.extend(codes_list)
                 elif q:
                     q_clause, q_params = _portal_master_search_clause(q)
                     where.append(q_clause)
@@ -10581,7 +10616,7 @@ def warrants_portal_master_search():
                 if issuance_max is not None:
                     where.append(f'{issuance_col} <= %s')
                     params_local.append(issuance_max)
-                where_sql = ' WHERE ' + ' AND '.join(where)
+                where_sql = (' WHERE ' + ' AND '.join(where)) if where else ''
                 return f'{from_sql}{where_sql}', params_local
 
             tw_from = """
@@ -10903,8 +10938,9 @@ def warrants_portal_master_search():
             'pageSize': page_size,
             'market': market,
             'q': q or None,
+            'codes': codes_list or None,
             'type': wtype or None,
-            'excludeExpired': True,
+            'excludeExpired': exclude_expired,
             'sort': sort,
             'sortDir': sort_dir,
             'filters': {
