@@ -12342,7 +12342,7 @@ onUnmounted(() => {
         </div>
         
         <div
-          v-if="props.fullscreenSearchEnabled && (isFullscreen || useMobileKlineDropdown)"
+          v-if="!isWarrantRadar && props.fullscreenSearchEnabled && (isFullscreen || useMobileKlineDropdown)"
           v-show="showFullscreenSearchBox"
           class="fullscreen-search-box fullscreen-search-box--inline"
           :class="{ 'fullscreen-search-box--mobile-panel': showMobileToolbarSearchTrigger && mobileToolbarSearchOpen }"
@@ -14777,8 +14777,8 @@ onUnmounted(() => {
 }
 
 .mobile-period-row--warrant {
-  flex-direction: column;
-  align-items: flex-start;
+  flex-direction: row;
+  align-items: center;
   overflow: visible;
 }
 
@@ -16845,9 +16845,9 @@ onUnmounted(() => {
 .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row--warrant,
 .stock-chart.is-fullscreen .mobile-period-row--warrant,
 .stock-chart:-webkit-full-screen .mobile-period-row--warrant {
-  flex-direction: column !important;
+  flex-direction: row !important;
   flex-wrap: nowrap !important;
-  align-items: flex-start !important;
+  align-items: center !important;
   overflow: visible !important;
 }
 
@@ -19872,7 +19872,7 @@ onUnmounted(() => {
     overflow: visible !important;
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-toolbar-secondary {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .mobile-toolbar-secondary {
     order: 2 !important;
     display: grid !important;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -19882,11 +19882,11 @@ onUnmounted(() => {
     position: relative;
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-search-cluster {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .kline-search-cluster {
     display: contents !important;
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-mode-toggle {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .kline-mode-toggle {
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
@@ -20049,7 +20049,7 @@ onUnmounted(() => {
     box-shadow: 0 6px 18px rgba(59, 130, 246, 0.22);
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .fullscreen-actions {
     order: 3 !important;
     grid-column: 3;
     grid-row: 1;
@@ -20203,7 +20203,7 @@ onUnmounted(() => {
     overflow: visible !important;
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-toolbar-secondary {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .mobile-toolbar-secondary {
     display: grid !important;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center !important;
@@ -20339,7 +20339,7 @@ onUnmounted(() => {
     justify-self: end;
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen):not(.stock-chart--warrant) .fullscreen-actions {
     order: 3 !important;
     grid-column: 3;
     grid-row: 1;
@@ -20377,23 +20377,30 @@ onUnmounted(() => {
   }
 }
 
-/* 權證引擎全螢幕工具列：固定兩列，避免日線／報價／圖示散開 */
-.stock-chart--warrant.is-fullscreen .frequency-controls,
-.stock-chart--warrant:fullscreen .frequency-controls {
+/* 權證引擎全螢幕工具列：頂列返回，其下日線＋報價一列、圖示一列 */
+.stock-chart.stock-chart--warrant.is-fullscreen .chart-header,
+.stock-chart.stock-chart--warrant:fullscreen .chart-header {
+  padding: 8px 10px 6px !important;
+}
+.stock-chart.stock-chart--warrant.is-fullscreen .frequency-controls,
+.stock-chart.stock-chart--warrant:fullscreen .frequency-controls {
   display: flex !important;
   flex-direction: column !important;
+  flex-wrap: nowrap !important;
   align-items: stretch !important;
-  gap: 8px !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
   padding: 8px !important;
+  overflow: visible !important;
   border: 1px solid rgba(232, 201, 138, 0.28) !important;
   border-radius: 14px !important;
   background: linear-gradient(180deg, rgba(16, 22, 36, 0.96), rgba(8, 12, 22, 0.94)) !important;
 }
-.stock-chart--warrant.is-fullscreen .mobile-period-row,
-.stock-chart--warrant.is-fullscreen .mobile-period-row--warrant,
-.stock-chart--warrant.is-fullscreen .mobile-period-main,
-.stock-chart--warrant.is-fullscreen .mobile-period-main--warrant,
-.stock-chart--warrant.is-fullscreen .mobile-period-tools {
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-row,
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-row--warrant,
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-main,
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-main--warrant,
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-tools {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
@@ -20403,94 +20410,91 @@ onUnmounted(() => {
   gap: 8px !important;
   padding-bottom: 0 !important;
   border-bottom: none !important;
+  overflow: hidden !important;
 }
-.stock-chart--warrant.is-fullscreen .visible-count-stepper {
+.stock-chart.stock-chart--warrant.is-fullscreen .visible-count-stepper {
   flex: 0 0 auto !important;
-  height: 36px !important;
+  height: 34px !important;
   border-color: rgba(232, 201, 138, 0.28) !important;
+  background: rgba(15, 20, 32, 0.86) !important;
 }
-.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar {
+.stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar {
   flex: 1 1 auto !important;
   justify-content: flex-end !important;
   flex-wrap: nowrap !important;
   overflow: hidden !important;
-  height: 36px;
+  height: 34px;
   box-sizing: border-box;
   align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
 }
-.stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary {
+.stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar__date {
+  display: none !important;
+}
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary,
+.stock-chart.stock-chart--warrant.is-fullscreen .kline-search-cluster,
+.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-toggle,
+.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-actions,
+.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-actions-buttons {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
   justify-content: flex-start !important;
   align-items: center !important;
   gap: 6px !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  order: 0 !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  justify-self: auto !important;
+  background: transparent !important;
+  border: none !important;
+}
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary {
   width: 100% !important;
 }
-.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__caret {
+.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__caret {
   display: none !important;
 }
-.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__trigger,
-.stock-chart--warrant.is-fullscreen .mode-btn,
-.stock-chart--warrant.is-fullscreen .action-icon-btn {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
-  min-height: 40px !important;
+.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__trigger,
+.stock-chart.stock-chart--warrant.is-fullscreen .mode-btn,
+.stock-chart.stock-chart--warrant.is-fullscreen .action-icon-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
   padding: 0 !important;
-  border-radius: 12px !important;
-  border-color: rgba(232, 201, 138, 0.28) !important;
+  gap: 0 !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(232, 201, 138, 0.28) !important;
   background: rgba(15, 20, 32, 0.86) !important;
   color: #f7edd4 !important;
+  box-shadow: none !important;
 }
-.stock-chart--warrant.is-fullscreen .action-icon-btn.active,
-.stock-chart--warrant.is-fullscreen .mode-btn.active {
+.stock-chart.stock-chart--warrant.is-fullscreen .action-icon-btn.active,
+.stock-chart.stock-chart--warrant.is-fullscreen .mode-btn.active {
   border-color: rgba(232, 201, 138, 0.75) !important;
   color: #e8c98a !important;
   background: rgba(40, 32, 16, 0.9) !important;
 }
-
+.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box,
+.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box--mobile-panel,
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-search-trigger {
+  display: none !important;
+}
+.stock-chart.stock-chart--warrant.is-fullscreen .mobile-fs-toolbar-nav-row {
+  margin: 0 0 6px !important;
+}
 
 @media (max-width: 768px) {
-  .stock-chart--warrant.is-fullscreen .frequency-controls {
+  .stock-chart.stock-chart--warrant.is-fullscreen .frequency-controls {
     display: flex !important;
     flex-direction: column !important;
-    flex-wrap: nowrap !important;
-    overflow: visible !important;
-  }
-  .stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    justify-content: flex-start !important;
-    align-items: center !important;
-    gap: 6px !important;
-    width: 100% !important;
-    grid-template-columns: none !important;
-  }
-  .stock-chart--warrant.is-fullscreen .kline-search-cluster,
-  .stock-chart--warrant.is-fullscreen .kline-mode-toggle,
-  .stock-chart--warrant.is-fullscreen .fullscreen-actions,
-  .stock-chart--warrant.is-fullscreen .fullscreen-actions-buttons {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    gap: 6px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: auto !important;
-    max-width: none !important;
-    grid-column: auto !important;
-    grid-row: auto !important;
-    justify-self: auto !important;
-    order: 0 !important;
-  }
-  .stock-chart--warrant.is-fullscreen .fullscreen-search-box,
-  .stock-chart--warrant.is-fullscreen .fullscreen-search-box--mobile-panel {
-    display: none !important;
-  }
-  .stock-chart--warrant.is-fullscreen .mobile-fs-toolbar-nav-row {
-    margin-bottom: 6px;
   }
 }
 
