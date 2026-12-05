@@ -147,7 +147,7 @@ export async function fetchReturnRankings({
     _ts: Date.now(),
   }
   const headers = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
-  const paths = ['/warrants/returns', '/warrants/period-returns', '/warrants/rankings']
+  const paths = ['/warrants/rankings', '/warrants/returns', '/warrants/period-returns']
   let lastError = null
   for (const path of paths) {
     try {
