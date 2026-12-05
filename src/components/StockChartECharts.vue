@@ -47,9 +47,11 @@ const props = defineProps({
   fsSuppressHostSync: { type: Boolean, default: false },
   /** 權證引擎：全螢幕內顯示權證基本資料 */
   warrantInfo: { type: Object, default: null },
+  /** 手機「← 返回」：退出全螢幕 */
+  canNavigateBack: { type: Boolean, default: true },
 })
 
-const emit = defineEmits(['search-symbol', 'update:period', 'carousel-prev', 'carousel-next', 'carousel-toggle', 'fullscreen-change', 'requestFsQuad'])
+const emit = defineEmits(['search-symbol', 'update:period', 'carousel-prev', 'carousel-next', 'carousel-toggle', 'fullscreen-change', 'requestFsQuad', 'request-back'])
 const { quadLayoutAvailable } = useQuadLayoutAvailable()
 
 function warrantFmtNum(v, digits) {
@@ -4947,6 +4949,14 @@ function closeWarrantInfoPanel() {
   warrantInfoOpen.value = false
 }
 
+function onMobileFsToolbarBack(event) {
+  try { event?.preventDefault?.() } catch (_) {}
+  try { event?.stopPropagation?.() } catch (_) {}
+  if (event?.currentTarget?.disabled || !props.canNavigateBack) return
+  emit('request-back')
+  if (isFullscreen.value) toggleFullscreen()
+}
+
 watch(isFullscreen, (fs) => {
   if (!fs) warrantInfoOpen.value = false
 })
@@ -5248,24 +5258,26 @@ function toggleFullscreen() {
         rootClientHeight: el.clientHeight,
       })
     })
-    // 3. Attempt native fullscreen as a best-effort enhancement (hides browser chrome).
-    //    Failure is intentionally ignored — CSS fullscreen is already active.
-    try {
-      const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen
-      if (req) {
-        const promise = req.call(el)
-        if (promise && typeof promise.then === 'function') {
-          promise.catch((e) => {
-            console.warn('[fullscreen] native API rejected (CSS fullscreen already active):', e?.message || e)
+    // 3. 桌機才嘗試原生全螢幕。手機瀏覽器每次呼叫 requestFullscreen
+    //    都會顯示「如何退出全螢幕」的系統提示；手機維持 CSS 全螢幕即可。
+    if (!isMobileViewport()) {
+      try {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen
+        if (req) {
+          const promise = req.call(el)
+          if (promise && typeof promise.then === 'function') {
+            promise.catch((e) => {
+              console.warn('[fullscreen] native API rejected (CSS fullscreen already active):', e?.message || e)
+            })
+          }
+        } else {
+          console.warn('[StockChart fullscreen] native requestFullscreen API unavailable', {
+            symbol: props.symbol,
           })
         }
-      } else {
-        console.warn('[StockChart fullscreen] native requestFullscreen API unavailable', {
-          symbol: props.symbol,
-        })
+      } catch (e) {
+        console.warn('[fullscreen] native API threw (CSS fullscreen already active):', e?.message || e)
       }
-    } catch (e) {
-      console.warn('[fullscreen] native API threw (CSS fullscreen already active):', e?.message || e)
     }
   } else {
     // Exit: clear state and CSS first, then exit native if it was active
@@ -12112,16 +12124,30 @@ onUnmounted(() => {
       }"
     >
       <template v-if="!props.multiTileMode || isFullscreen">
-      <button
+      <div
         v-if="showMobileFsToolbarCollapseUi && mobileFsToolbarCollapsed"
-        type="button"
-        class="mobile-fs-toolbar-expand"
-        aria-expanded="false"
-        @click="mobileFsToolbarCollapsed = false"
+        class="mobile-fs-toolbar-nav-row"
       >
-        <i class="fas fa-chevron-down" aria-hidden="true"></i>
-        <span>展開</span>
-      </button>
+        <button
+          type="button"
+          class="mobile-fs-toolbar-back-btn"
+          :disabled="!canNavigateBack"
+          aria-label="返回上一頁"
+          @click="onMobileFsToolbarBack($event)"
+        >
+          <i class="fas fa-arrow-left" aria-hidden="true"></i>
+          <span>返回</span>
+        </button>
+        <button
+          type="button"
+          class="mobile-fs-toolbar-expand"
+          aria-expanded="false"
+          @click="mobileFsToolbarCollapsed = false"
+        >
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+          <span>展開</span>
+        </button>
+      </div>
       <!-- 時間週期控制區 -->
       <div
         ref="frequencyControlsRef"
@@ -12554,16 +12580,30 @@ onUnmounted(() => {
           </div>
         </div>
         </div>
-        <button
+        <div
           v-if="showMobileFsToolbarCollapseUi"
-          type="button"
-          class="mobile-fs-toolbar-collapse-btn"
-          aria-expanded="true"
-          @click="mobileFsToolbarCollapsed = true"
+          class="mobile-fs-toolbar-nav-row"
         >
-          <i class="fas fa-chevron-up" aria-hidden="true"></i>
-          <span>收合</span>
-        </button>
+          <button
+            type="button"
+            class="mobile-fs-toolbar-back-btn"
+            :disabled="!canNavigateBack"
+            aria-label="返回上一頁"
+            @click="onMobileFsToolbarBack($event)"
+          >
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="mobile-fs-toolbar-collapse-btn"
+            aria-expanded="true"
+            @click="mobileFsToolbarCollapsed = true"
+          >
+            <i class="fas fa-chevron-up" aria-hidden="true"></i>
+            <span>收合</span>
+          </button>
+        </div>
       </div>
 
       <div class="header-row" :class="{ 'fullscreen-active': isFullscreen }">
@@ -18525,19 +18565,30 @@ onUnmounted(() => {
     --chart-container-min-height: max(200px, calc(100svh - 52px - env(safe-area-inset-top, 0px)));
   }
 
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand,
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn {
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-nav-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
     width: 100%;
+    margin: 0;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand,
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn,
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
+    min-height: 44px;
     padding: 10px 14px;
     margin: 0;
     border-radius: 12px;
-    border: 1px solid rgba(59, 130, 246, 0.28);
+    border: 1px solid rgba(232, 201, 138, 0.32);
     background: rgba(12, 18, 34, 0.94);
-    color: rgba(226, 232, 240, 0.95);
+    color: #f7edd4;
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
@@ -18546,13 +18597,26 @@ onUnmounted(() => {
     -webkit-tap-highlight-color: transparent;
   }
 
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn {
+    flex: 0 0 auto;
+    min-width: 92px;
+  }
+
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand,
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand:active,
-  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn:active {
-    background: rgba(30, 64, 175, 0.45);
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn:active,
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn:active:not(:disabled) {
+    background: rgba(232, 201, 138, 0.16);
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn {
-    margin-top: 6px;
+    margin-top: 0;
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .chart-header {
