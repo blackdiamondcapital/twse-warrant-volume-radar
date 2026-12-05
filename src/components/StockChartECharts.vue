@@ -3559,6 +3559,15 @@ function toggleReversalFromPanel() {
   toggleReversalFromToolbar()
 }
 
+function toggleHeikinFromPanel(e) {
+  const on = !!e?.target?.checked
+  if (on) {
+    setHeikinMode()
+  } else if (chartMode.value === 'heikin') {
+    setStandardMode()
+  }
+}
+
 /** K 線模式下拉選單：原始 / 神奇 / 階梯（與原本工具列按鈕同一套邏輯） */
 const klineToolbarMode = computed({
   get() {
@@ -13251,6 +13260,18 @@ onUnmounted(() => {
                 </span>
               </label>
 
+              <label class="indicator-toggle" @click.stop="handleTechGate('Pro', canUseHeikinLadder, $event)">
+                <input
+                  type="checkbox"
+                  :checked="chartMode === 'heikin' && !showReversal"
+                  class="toggle-checkbox"
+                  @change="toggleHeikinFromPanel"
+                />
+                <span class="toggle-label">
+                  <i class="fas fa-magic"></i>
+                  <span>神奇K線</span>
+                </span>
+              </label>
 
               <div class="indicator-block">
                 <div class="indicator-block__row">
