@@ -12176,7 +12176,7 @@ onUnmounted(() => {
       <!-- 時間週期控制區 -->
       <div
         ref="frequencyControlsRef"
-        v-show="!showMobileFsToolbarCollapseUi || !mobileFsToolbarCollapsed"
+        v-if="!showMobileFsToolbarCollapseUi || !mobileFsToolbarCollapsed"
         class="frequency-controls"
         :class="{ 'fullscreen-active': isFullscreen }"
       >
@@ -20510,6 +20510,13 @@ onUnmounted(() => {
 }
 .stock-chart.stock-chart--warrant.is-fullscreen .mobile-fs-toolbar-nav-row {
   margin: 0 0 6px !important;
+}
+
+
+.stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed.is-fullscreen .frequency-controls,
+.stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:fullscreen .frequency-controls,
+.stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:-webkit-full-screen .frequency-controls {
+  display: none !important;
 }
 
 @media (max-width: 768px) {
