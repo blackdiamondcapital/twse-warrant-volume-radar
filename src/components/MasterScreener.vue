@@ -219,7 +219,7 @@ function changeToneClass(n) {
       </div>
     </div>
 
-    <div v-if="resultsMode" v-show="panelOpen">
+    <div v-if="resultsMode || compactOverview" v-show="resultsMode ? panelOpen : true">
       <div v-if="loading" class="empty muted">查詢中…</div>
       <div v-else-if="!rows.length" class="empty muted">沒有符合條件的權證</div>
       <div v-else class="table-wrap">

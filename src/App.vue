@@ -874,13 +874,57 @@ function openTechChartOrLogin() {
   })
 }
 
+function resetFiltersForScreenerOverview() {
+  oneClickActive.value = false
+  searchWarrantQ.value = ''
+  searchUnderlyingQ.value = ''
+  filters.q = ''
+  filters.type = ''
+  filters.market = 'both'
+  filters.expiryFrom = ''
+  filters.expiryTo = ''
+  filters.closeMin = ''
+  filters.closeMax = ''
+  filters.exerciseMin = ''
+  filters.exerciseMax = ''
+  filters.ratioMin = ''
+  filters.ratioMax = ''
+  filters.volumeMin = ''
+  filters.volumeMax = ''
+  filters.turnoverMin = ''
+  filters.turnoverMax = ''
+  filters.issuanceMin = ''
+  filters.issuanceMax = ''
+  filters.changePctMin = ''
+  filters.changePctMax = ''
+  filters.daysMin = ''
+  filters.daysMax = ''
+  filters.avgVolumeMin = ''
+  filters.avgVolumeMax = ''
+  filters.avgVolumeDays = '5'
+  filters.moneynessMin = ''
+  filters.moneynessMax = ''
+  filters.gearingMin = ''
+  filters.gearingMax = ''
+  filters.sort = 'expiry'
+  filters.sortDir = 'asc'
+  filters.page = 1
+}
+
+async function loadScreenerOverview() {
+  resetFiltersForScreenerOverview()
+  await loadMaster()
+}
+
 function setEngineView(view) {
   if (!ENGINE_VIEWS.includes(view)) return
   engineView.value = view
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (view === 'search') syncSearchBoxesFromQ()
-  if (view === 'screener' && !showMasterResults.value) {
+  if (view === 'screener') {
+    showMasterResults.value = false
     clearScreenerCarousel()
+    void loadScreenerOverview()
   }
 }
 
@@ -1250,6 +1294,9 @@ onMounted(async () => {
   await Promise.all([loadStats(), loadDates()])
   await loadRankings()
   if (engineView.value === 'search') syncSearchBoxesFromQ()
+  if (engineView.value === 'screener') {
+    await loadScreenerOverview()
+  }
 })
 
 onUnmounted(() => {
@@ -1732,15 +1779,25 @@ onUnmounted(() => {
     <p v-if="statusText" class="status muted">{{ statusText }}</p>
     <div class="workspace">
       <MasterScreener
-        :rows="[]"
-        :total="0"
+        :rows="masterRows"
+        :total="masterTotal"
         :stats-total="stats?.total_master || 0"
-        :loading="false"
+        :page="filters.page"
+        :page-size="filters.pageSize"
+        :loading="loadingMaster"
         :exporting="exportingMaster"
         :export-include-index="masterExportIncludeIndex"
+        :selected-code="selected?.warrant_code || ''"
+        :sort="filters.sort"
+        :sort-dir="filters.sortDir"
+        :starred-codes="watchlistCodes"
         :open="true"
+        @select="selectMasterWarrant"
+        @sort="setMasterSort"
+        @page="onPage"
         @export="onExportMaster"
         @update:export-include-index="onOverviewIncludeIndex"
+        @toggle-star="onToggleWatchlist"
       />
     </div>
     </template>
