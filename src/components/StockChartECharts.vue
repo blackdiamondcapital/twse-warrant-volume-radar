@@ -3,7 +3,7 @@ import { ref, reactive, onMounted, watch, onUnmounted, nextTick, computed } from
 import * as echarts from 'echarts'
 import { fetchStockPriceHistory, fetchStockQuote, fetchRankings, fetchComparison, fetchAiTechnicalAnalysis, fetchUserChartSettings, saveUserChartSettings, fetchStockMaster } from '../services/api'
 import { useAuth } from '../stores/auth'
-import { resolveUserAccess, LITE_FREE_PRO_UPGRADE_MESSAGE, canUseMagicKAndLadder, canUseProChartFeatures } from '../utils/planAccess.js'
+import { resolveUserAccess, LITE_FREE_PRO_UPGRADE_MESSAGE, canUseProChartFeatures } from '../utils/planAccess.js'
 import { useWatchlistSpeechRecognition, extractStockCodesFromSpeech, preprocessSpeechTranscriptForStock } from '../composables/useWatchlistSpeech.js'
 import { useQuadLayoutAvailable } from '../composables/useQuadLayoutAllowed.js'
 import {
@@ -311,7 +311,7 @@ watch(() => user?.value?.id, async (uid, prev) => {
 const isLiteFreePlan = computed(() => resolveUserAccess(user?.value).isLiteFree)
 const canUseProTech = computed(() => canUseProChartFeatures(user?.value))
 const canUsePrimeTech = computed(() => canUseProChartFeatures(user?.value))
-const canUseHeikinLadder = computed(() => canUseMagicKAndLadder(user?.value))
+const canUseHeikinLadder = computed(() => true)
 const isFreeTech = computed(() => false)
 
 const upgradeModalOpen = ref(false)

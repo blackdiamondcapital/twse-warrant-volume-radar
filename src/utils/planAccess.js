@@ -139,10 +139,9 @@ export function canUseScreener(user) {
   return plan === 'pro' || plan === 'prime' || plan === 'admin'
 }
 
-/** Pro 試用中／付費 Pro／Prime／Admin 才可使用神奇 K 線與階梯線 */
-export function canUseMagicKAndLadder(user) {
-  const plan = getEffectivePlanKey(user)
-  return plan === 'pro' || plan === 'prime' || plan === 'admin'
+/** 權證引擎：能進本站即可用神奇 K／階梯線，不再跳出升級 */
+export function canUseMagicKAndLadder(_user) {
+  return true
 }
 
 export const LITE_FREE_ALLOWED_VIEWS = new Set([
