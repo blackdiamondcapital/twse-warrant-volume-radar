@@ -56,12 +56,12 @@ const allColumns = [
   { key: 'price_change', label: '漲跌', align: 'num', sortKey: 'price_change' },
   { key: 'change_pct', label: '漲跌幅', align: 'num', sortKey: 'change_pct' },
   { key: 'volume', label: '成交量', align: 'num', sortKey: 'volume' },
-  { key: 'avg_volume', label: '近5日均量', headerLines: ['近5日', '均量'], align: 'num', sortKey: 'avg_volume' },
+  { key: 'avg_volume', label: '均量', title: '近5日均量', align: 'num', sortKey: 'avg_volume' },
   { key: 'moneyness', label: '價內外', align: 'num', sortKey: 'moneyness_pct' },
-  { key: 'gearing', label: '名目槓桿', headerLines: ['名目', '槓桿'], align: 'num', sortKey: 'nominal_leverage' },
+  { key: 'gearing', label: '槓桿', title: '名目槓桿', align: 'num', sortKey: 'nominal_leverage' },
   { key: 'exercise', label: '履約價', align: 'num', sortKey: 'exercise' },
-  { key: 'days', label: '剩餘天數', headerLines: ['剩餘', '天數'], align: 'num', sortKey: 'days' },
-  { key: 'expiry', label: '到期日', align: 'center', sortKey: 'expiry' },
+  { key: 'days', label: '天數', title: '剩餘天數', align: 'num', sortKey: 'days' },
+  { key: 'expiry', label: '到期', title: '到期日', align: 'center', sortKey: 'expiry' },
 ]
 const columns = computed(() => allColumns)
 
@@ -259,19 +259,14 @@ function changeToneClass(n) {
                   type="button"
                   class="th-sort"
                   :class="[col.align, sortClass(col)]"
+                  :title="col.title || col.label"
                   @click.stop="onSortColumn(col)"
                 >
-                  <span v-if="col.headerLines" class="col-label-stacked">
-                    <span v-for="(line, i) in col.headerLines" :key="i">{{ line }}</span>
-                  </span>
-                  <span v-else class="col-label-single">{{ col.label }}</span>
+                  <span class="col-label-single">{{ col.label }}</span>
                   <span class="th-sort-icon" aria-hidden="true">{{ sortIcon(col) }}</span>
                 </button>
                 <template v-else>
-                  <span v-if="col.headerLines" class="col-label-stacked">
-                    <span v-for="(line, i) in col.headerLines" :key="i">{{ line }}</span>
-                  </span>
-                  <span v-else class="col-label-single">{{ col.label }}</span>
+                  <span class="col-label-single" :title="col.title || col.label">{{ col.label }}</span>
                 </template>
               </th>
             </tr>
@@ -443,14 +438,18 @@ function changeToneClass(n) {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 .master-table {
   table-layout: fixed;
-  min-width: 980px;
+  width: 1120px;
+  min-width: 1120px;
+  max-width: none;
 }
 .master-table .col-star { width: 2.1rem; }
-.master-table .col-code { width: 5.6rem; }
+.master-table .col-code { width: 5.4rem; }
 .star-col { text-align: center; }
 .star-btn {
   border: 0;
@@ -465,13 +464,16 @@ function changeToneClass(n) {
 .star-btn:hover {
   color: #e8c98a;
 }
-.master-table .col-name { width: 10.5rem; }
-.master-table .col-underlying { width: 5.2rem; }
-.master-table .col-close { width: 4rem; }
-.master-table .col-change { width: 4rem; }
-.master-table .col-change-pct { width: 4.6rem; }
-.master-table .col-volume { width: 4.8rem; }
-.master-table .col-exercise { width: 4.2rem; }
+.master-table .col-name { width: 8.4rem; }
+.master-table .col-underlying { width: 4.8rem; }
+.master-table .col-close { width: 4.2rem; }
+.master-table .col-change { width: 4.2rem; }
+.master-table .col-change-pct { width: 5rem; }
+.master-table .col-volume { width: 4.6rem; }
+.master-table .col-avg-volume { width: 4.4rem; }
+.master-table .col-moneyness { width: 6.2rem; }
+.master-table .col-gearing { width: 4.2rem; }
+.master-table .col-exercise { width: 4.4rem; }
 .ch-up {
   color: #f87171;
   font-weight: 650;
@@ -487,10 +489,12 @@ function changeToneClass(n) {
 .th-sort {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  flex-wrap: nowrap;
+  gap: 0.15rem;
   width: 100%;
+  min-width: 0;
   margin: 0;
-  padding: 0.55rem 0.45rem;
+  padding: 0.5rem 0.28rem;
   border: none;
   background: transparent;
   color: inherit;
@@ -498,7 +502,9 @@ function changeToneClass(n) {
   font-weight: 600;
   cursor: pointer;
   text-align: left;
-  line-height: 1.15;
+  line-height: 1.2;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
 }
 .sortable-th.num .th-sort {
   justify-content: flex-end;
@@ -519,11 +525,15 @@ function changeToneClass(n) {
   opacity: 1;
 }
 .master-table .col-days { width: 3.6rem; }
-.master-table .col-expiry { width: 6.2rem; }
+.master-table .col-expiry { width: 4.6rem; }
 .screener table.data th {
-  overflow: visible;
+  overflow: hidden;
   text-overflow: clip;
   white-space: nowrap;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+  word-break: keep-all;
+  letter-spacing: 0;
 }
 .screener table.data td {
   overflow: hidden;
@@ -541,20 +551,17 @@ function changeToneClass(n) {
 .screener table.data td.center {
   text-align: center;
 }
-.col-label-stacked {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.05rem;
-  line-height: 1.15;
-  white-space: normal;
+.col-label-single {
+  display: inline-block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
 }
 .screener table.data th.cell-days {
-  white-space: normal;
+  white-space: nowrap;
   text-align: right;
-}
-.screener table.data th.cell-days .col-label-stacked {
-  align-items: flex-end;
 }
 .screener table.data td.cell-days {
   text-align: right;
@@ -627,12 +634,14 @@ function changeToneClass(n) {
   .ov-count { margin-left: 0; }
   .ov-excel { justify-content: center; }
   .master-table {
-    min-width: 780px;
+    width: 1080px;
+    min-width: 1080px;
   }
   .screener table.data th,
   .screener table.data td {
-    padding: 0.42rem 0.3rem;
+    padding: 0.42rem 0.28rem;
     font-size: 0.76rem;
+    writing-mode: horizontal-tb;
   }
   .expiry-full { display: none; }
   .expiry-short { display: inline; }
