@@ -4937,6 +4937,9 @@ function toggleWarrantInfoPanel() {
   if (warrantInfoOpen.value) {
     controlPanelOpen.value = false
     persistControlPanelOpenState()
+    try {
+      if (isMobileViewport()) mobileFsToolbarCollapsed.value = true
+    } catch (_) {}
   }
 }
 
@@ -12096,6 +12099,7 @@ onUnmounted(() => {
       'ai-modal-open': aiModalOpen,
       'mobile-fs-toolbar-collapsed': showMobileFsToolbarCollapseUi && mobileFsToolbarCollapsed,
       'stock-chart--multi-tile': multiTileMode && !isFullscreen,
+      'warrant-info-open': isFullscreen && warrantInfoOpen,
     }"
     ref="rootEl"
   >
@@ -12698,37 +12702,45 @@ onUnmounted(() => {
 
     <!-- 權證基本資料：全螢幕內垂直面板（需在 fullscreen 元素內） -->
     <transition name="panel-fade">
-      <aside
+      <div
         v-if="isFullscreen && warrantInfoOpen && warrantFsChips.length"
-        class="warrant-fs-panel"
-        @click.stop
+        class="warrant-fs-layer"
+        @click.self="closeWarrantInfoPanel"
       >
-        <div class="warrant-fs-panel__head">
-          <div class="warrant-fs-panel__titles">
-            <span class="warrant-fs-panel__eyebrow">權證基本資料</span>
-            <strong class="warrant-fs-panel__title">{{ warrantFsTitle || '—' }}</strong>
+        <button
+          type="button"
+          class="warrant-fs-backdrop"
+          aria-label="關閉權證基本資料"
+          @click="closeWarrantInfoPanel"
+        ></button>
+        <aside class="warrant-fs-panel" @click.stop>
+          <div class="warrant-fs-panel__head">
+            <div class="warrant-fs-panel__titles">
+              <span class="warrant-fs-panel__eyebrow">權證基本資料</span>
+              <strong class="warrant-fs-panel__title">{{ warrantFsTitle || '—' }}</strong>
+            </div>
+            <button
+              type="button"
+              class="warrant-fs-panel__close"
+              title="關閉"
+              aria-label="關閉權證基本資料"
+              @click="closeWarrantInfoPanel"
+            >
+              <i class="fas fa-times"></i>
+            </button>
           </div>
-          <button
-            type="button"
-            class="warrant-fs-panel__close"
-            title="關閉"
-            aria-label="關閉權證基本資料"
-            @click="closeWarrantInfoPanel"
-          >
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-        <dl class="warrant-fs-panel__list">
-          <div
-            v-for="chip in warrantFsChips"
-            :key="chip.label"
-            class="warrant-fs-panel__row"
-          >
-            <dt>{{ chip.label }}</dt>
-            <dd>{{ chip.value }}</dd>
-          </div>
-        </dl>
-      </aside>
+          <dl class="warrant-fs-panel__list">
+            <div
+              v-for="chip in warrantFsChips"
+              :key="chip.label"
+              class="warrant-fs-panel__row"
+            >
+              <dt>{{ chip.label }}</dt>
+              <dd>{{ chip.value }}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
     </transition>
 
     <div
@@ -14423,19 +14435,32 @@ onUnmounted(() => {
 
 /* CSS-first fullscreen: applied immediately by applyCssFullscreen().
    Override the transparent background so the overlay is opaque. */
+.warrant-fs-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4200;
+  pointer-events: none;
+}
+.warrant-fs-backdrop {
+  display: none;
+}
 .warrant-fs-panel {
+  pointer-events: auto;
   position: absolute;
   top: 4.5rem;
   right: 0.75rem;
-  z-index: 40;
-  width: min(300px, calc(100vw - 1.5rem));
+  z-index: 1;
+  width: min(320px, calc(100% - 1.5rem));
   max-height: min(70vh, 520px);
   overflow: auto;
-  border-radius: 12px;
-  border: 1px solid rgba(0, 212, 255, 0.35);
-  background: rgba(8, 14, 22, 0.96);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px);
+  isolation: isolate;
+  border-radius: 14px;
+  border: 1px solid rgba(232, 201, 138, 0.38);
+  background:
+    radial-gradient(circle at top left, rgba(232, 201, 138, 0.14), transparent 42%),
+    linear-gradient(180deg, rgba(18, 26, 42, 0.98), rgba(8, 12, 22, 0.98));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
   padding: 0.7rem 0.8rem 0.85rem;
 }
 .warrant-fs-panel__head {
@@ -14454,15 +14479,17 @@ onUnmounted(() => {
 }
 .warrant-fs-panel__eyebrow {
   font-size: 0.72rem;
-  color: #7dd3fc;
+  color: #e8c98a;
   font-weight: 600;
+  writing-mode: horizontal-tb;
 }
 .warrant-fs-panel__title {
   font-size: 0.92rem;
   font-weight: 700;
-  color: #e8f7ff;
+  color: #f7edd4;
   line-height: 1.35;
   word-break: break-word;
+  writing-mode: horizontal-tb;
 }
 .warrant-fs-panel__close {
   width: 30px;
@@ -14487,27 +14514,63 @@ onUnmounted(() => {
   gap: 0.35rem;
 }
 .warrant-fs-panel__row {
-  display: grid;
-  grid-template-columns: 5.2rem 1fr;
-  gap: 0.45rem;
+  display: flex;
   align-items: baseline;
-  padding: 0.28rem 0.35rem;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.32rem 0.4rem;
   border-radius: 8px;
-  background: rgba(2, 8, 14, 0.4);
+  background: rgba(2, 8, 14, 0.45);
 }
 .warrant-fs-panel__row dt {
   margin: 0;
+  flex: 0 0 auto;
   font-size: 0.75rem;
-  color: #9bb0c0;
+  color: #cbb58a;
+  writing-mode: horizontal-tb;
 }
 .warrant-fs-panel__row dd {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 0.86rem;
   font-weight: 650;
-  color: #eef5f8;
+  color: #f7edd4;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  writing-mode: horizontal-tb;
   word-break: break-word;
+}
+
+.stock-chart.warrant-info-open .legend-overlay-row.fullscreen-active {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 768px) {
+  .warrant-fs-layer {
+    pointer-events: auto;
+  }
+  .warrant-fs-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: rgba(4, 8, 16, 0.55);
+    pointer-events: auto;
+  }
+  .warrant-fs-panel {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(72vh, 560px);
+    border-radius: 18px 18px 0 0;
+    padding: 0.85rem 0.95rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 .action-icon-btn.active {
   border-color: rgba(0, 212, 255, 0.65);
