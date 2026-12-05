@@ -109,11 +109,22 @@ function isNotFoundError(err) {
   return /status code 404|Not Found/i.test(String(err?.message || ''))
 }
 
-function rankingRowsByReturn(data, rankingType, limit) {
-  const rows = [...(data?.rows || [])]
-  const dir = rankingType === 'losers' ? 1 : -1
-  rows.sort((a, b) => ((Number(a.change_pct) || 0) - (Number(b.change_pct) || 0)) * dir)
-  return rows.slice(0, Math.max(1, Number(limit) || 100))
+function rowsHaveReturns(rows) {
+  return (rows || []).some((row) => {
+    const pct = Number(row?.change_pct)
+    return row?.change_pct != null && Number.isFinite(pct)
+  })
+}
+
+async function tryReturnEndpoint(path, params, headers) {
+  const data = unwrap(
+    await api.get(path, { params, headers }),
+    '報酬排行查詢失敗',
+  )
+  if (!rowsHaveReturns(data.rows)) {
+    throw new Error('報酬排行尚未回傳漲跌幅')
+  }
+  return data
 }
 
 export async function fetchReturnRankings({
@@ -131,45 +142,24 @@ export async function fetchReturnRankings({
     market: market || 'both',
     limit,
     rankingType,
+    metric: 'returns',
     wtype: kind || undefined,
     _ts: Date.now(),
   }
   const headers = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
-  try {
-    return unwrap(
-      await api.get('/warrants/returns', { params, headers }),
-      '報酬排行查詢失敗',
-    )
-  } catch (err) {
-    if (!isNotFoundError(err)) throw err
-    const resp = await api.get('/warrants/rankings', {
-      params: {
-        date: date || undefined,
-        metric: 'turnover',
-        market: market || 'both',
-        limit: Math.max(limit, 100),
-        wtype: kind || undefined,
-        period,
-        rankingType,
-        _ts: Date.now(),
-      },
-      headers,
-    })
-    const data = resp.data || {}
-    const rows = rankingRowsByReturn(data, rankingType, limit)
-    const periodKey = String(period || 'daily').toLowerCase()
-    return {
-      success: true,
-      date: data.date || date || null,
-      period: periodKey,
-      market: data.market || market,
-      type: kind || data.type || null,
-      rankingType,
-      rows,
-      fallback: true,
-      fallbackDailyOnly: periodKey !== 'daily' && periodKey !== 'day' && periodKey !== 'd',
+  const paths = ['/warrants/returns', '/warrants/period-returns', '/warrants/rankings']
+  let lastError = null
+  for (const path of paths) {
+    try {
+      return await tryReturnEndpoint(path, params, headers)
+    } catch (err) {
+      lastError = err
+      if (!isNotFoundError(err) && !/尚未回傳漲跌幅/.test(String(err?.message || ''))) {
+        throw err
+      }
     }
   }
+  throw lastError || new Error('報酬排行載入失敗')
 }
 
 export async function fetchTimeseries({ code, limitDays = 90, start, end } = {}) {
