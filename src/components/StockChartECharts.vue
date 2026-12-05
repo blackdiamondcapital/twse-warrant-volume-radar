@@ -12112,6 +12112,7 @@ onUnmounted(() => {
       'mobile-fs-toolbar-collapsed': showMobileFsToolbarCollapseUi && mobileFsToolbarCollapsed,
       'stock-chart--multi-tile': multiTileMode && !isFullscreen,
       'warrant-info-open': isFullscreen && warrantInfoOpen,
+      'stock-chart--warrant': isWarrantRadar,
     }"
     ref="rootEl"
   >
@@ -12321,7 +12322,7 @@ onUnmounted(() => {
             @click="toggleKlineCrosshairLookup"
           >
             <i class="fas fa-crosshairs" aria-hidden="true"></i>
-            <span>{{ klineCrosshairLookupEnabled ? '結束查價' : '查價線' }}</span>
+            <span v-if="!isWarrantRadar">{{ klineCrosshairLookupEnabled ? '結束查價' : '查價線' }}</span>
           </button>
         </div>
         
@@ -14769,9 +14770,10 @@ onUnmounted(() => {
 }
 
 .mobile-period-main--warrant {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
 .mobile-period-tools {
@@ -14793,13 +14795,13 @@ onUnmounted(() => {
   flex: 0 0 auto;
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   line-height: 1;
-  padding: 0.14rem 0.48rem;
+  padding: 0.28rem 0.58rem;
   border-radius: 999px;
-  color: #7dd3fc;
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  background: rgba(56, 189, 248, 0.1);
+  color: #1a140c;
+  border: 1px solid rgba(232, 201, 138, 0.85);
+  background: linear-gradient(180deg, #e8c98a, #b08a4a);
   white-space: nowrap;
 }
 
@@ -15978,26 +15980,28 @@ onUnmounted(() => {
 .warrant-latest-quote-bar {
   display: inline-flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.28rem 0.42rem;
+  flex-wrap: nowrap;
+  gap: 0.28rem 0.4rem;
   margin-left: auto;
-  padding: 0.28rem 0.55rem;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(100, 200, 255, 0.22);
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0.32rem 0.58rem;
+  border-radius: 10px;
+  background: rgba(15, 20, 32, 0.82);
+  border: 1px solid rgba(232, 201, 138, 0.28);
   font-size: 0.74rem;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  min-width: 0;
 }
 .warrant-latest-quote-bar.is-pinned {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(14, 116, 144, 0.22);
+  border-color: rgba(232, 201, 138, 0.55);
+  background: rgba(40, 32, 16, 0.72);
 }
 .warrant-latest-quote-bar__tag {
   font-size: 0.68rem;
   font-weight: 700;
-  color: #7dd3fc;
+  color: #e8c98a;
   letter-spacing: 0.04em;
 }
 .warrant-latest-quote-bar__date {
@@ -18633,12 +18637,16 @@ onUnmounted(() => {
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 10px !important;
-    padding: 10px !important;
-    background: linear-gradient(180deg, rgba(12, 18, 34, 0.94), rgba(10, 16, 30, 0.9));
-    border: 1px solid rgba(96, 165, 250, 0.14);
-    border-radius: 18px;
+    gap: 8px !important;
+    padding: 8px !important;
+    background: linear-gradient(180deg, rgba(16, 22, 36, 0.96), rgba(8, 12, 22, 0.94));
+    border: 1px solid rgba(232, 201, 138, 0.22);
+    border-radius: 16px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+  .stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
+    gap: 8px !important;
+    padding: 8px 8px 6px !important;
   }
 
   /* 手機版週期行：權證日線在上、棒數＋查價在下 */
@@ -18650,7 +18658,7 @@ onUnmounted(() => {
     width: 100%;
     order: 1;
     padding-bottom: 6px;
-    border-bottom: 1px solid rgba(96, 165, 250, 0.12);
+    border-bottom: 1px solid rgba(232, 201, 138, 0.14);
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row--warrant {
@@ -18667,9 +18675,10 @@ onUnmounted(() => {
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-main--warrant {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 6px;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px;
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-tools {
@@ -19448,15 +19457,16 @@ onUnmounted(() => {
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row--warrant {
     display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-start !important;
+    flex-direction: row !important;
+    align-items: center !important;
     overflow: visible !important;
     flex-shrink: 0;
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-main--warrant {
-    flex-direction: column !important;
-    align-items: flex-start !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .period-chips-scroll {
