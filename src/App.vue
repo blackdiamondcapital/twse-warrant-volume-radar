@@ -1601,6 +1601,33 @@ onUnmounted(() => {
       </div>
 
       <div class="one-click-card panel">
+        <div class="one-click-card__scope">
+          <label class="one-click-card__symbol">
+            <span>股票代號</span>
+            <span class="search-field__input">
+              <i class="fas fa-search" aria-hidden="true"></i>
+              <input
+                v-model="searchUnderlyingQ"
+                type="text"
+                inputmode="search"
+                enterkeyhint="search"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="2330、3029、台積電"
+                @keyup.enter="onOneClickScreener"
+              />
+            </span>
+          </label>
+          <div class="one-click-card__type">
+            <span>權證類型</span>
+            <div class="chip-btns ranking-type-toggle">
+              <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認購' }" @click="setMasterType('認購')">認購</button>
+              <button type="button" class="chip-btn ranking-type-chip" :class="{ active: filters.type === '認售' }" @click="setMasterType('認售')">認售</button>
+            </div>
+          </div>
+        </div>
         <div class="one-click-card__row">
           <button
             type="button"
@@ -1617,7 +1644,7 @@ onUnmounted(() => {
           <span v-if="oneClickSaveHint" class="muted">{{ oneClickSaveHint }}</span>
         </div>
         <p class="one-click-card__hint muted">
-          針對目前標的與認購／認售，同時符合剩餘天數、價內外、收盤、近{{ oneClickParams.avgVolumeDays }}日均量與名目槓桿（不含技術面、隱含波動率、實質槓桿）。預設依近{{ oneClickParams.avgVolumeDays }}日均量由大到小。
+          請先填股票代號並選擇認購或認售，再一鍵篩選剩餘天數、價內外、收盤、近{{ oneClickParams.avgVolumeDays }}日均量與名目槓桿。預設依近{{ oneClickParams.avgVolumeDays }}日均量由大到小。
         </p>
         <div v-show="oneClickSettingsOpen" class="search-range-table one-click-card__table">
           <div class="search-range-table__head">
@@ -2367,6 +2394,24 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 0.7rem;
   padding: 0.95rem 1rem 1rem;
+}
+.one-click-card__scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(10.5rem, 0.8fr);
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+.one-click-card__symbol,
+.one-click-card__type {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.one-click-card__symbol > span,
+.one-click-card__type > span {
+  color: #f3d9a4;
+  font-size: 0.9rem;
+  font-weight: 650;
 }
 .one-click-card__row {
   display: flex;
@@ -3348,6 +3393,9 @@ onUnmounted(() => {
   .one-click-card__save-row {
     flex-direction: column;
     align-items: stretch;
+  }
+  .one-click-card__scope {
+    grid-template-columns: 1fr;
   }
   .search-actions__search,
   .search-actions__ghost,
