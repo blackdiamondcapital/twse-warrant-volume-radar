@@ -122,6 +122,7 @@ async function loadRanking() {
       rank: r.rank ?? i + 1,
     }))
     if (!rows.value.length) errorText.value = '目前沒有可排行的權證成交資料'
+    else if (data.fallbackDailyOnly) errorText.value = '週／月報酬專用 API 尚未上線，目前先顯示當日漲跌幅'
   } catch (err) {
     if (id !== reqId) return
     rows.value = []

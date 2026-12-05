@@ -103,6 +103,19 @@ export async function fetchUnderlyingWarrants({
   )
 }
 
+function isNotFoundError(err) {
+  const status = err?.response?.status
+  if (status === 404) return true
+  return /status code 404|Not Found/i.test(String(err?.message || ''))
+}
+
+function rankingRowsByReturn(data, rankingType, limit) {
+  const rows = [...(data?.rows || [])]
+  const dir = rankingType === 'losers' ? 1 : -1
+  rows.sort((a, b) => ((Number(a.change_pct) || 0) - (Number(b.change_pct) || 0)) * dir)
+  return rows.slice(0, Math.max(1, Number(limit) || 100))
+}
+
 export async function fetchReturnRankings({
   date,
   period = 'daily',
@@ -112,21 +125,51 @@ export async function fetchReturnRankings({
   limit = 100,
 } = {}) {
   const kind = type === 'call' || type === 'put' ? type : ''
-  return unwrap(
-    await api.get('/warrants/returns', {
+  const params = {
+    date: date || undefined,
+    period,
+    market: market || 'both',
+    limit,
+    rankingType,
+    wtype: kind || undefined,
+    _ts: Date.now(),
+  }
+  const headers = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
+  try {
+    return unwrap(
+      await api.get('/warrants/returns', { params, headers }),
+      '報酬排行查詢失敗',
+    )
+  } catch (err) {
+    if (!isNotFoundError(err)) throw err
+    const resp = await api.get('/warrants/rankings', {
       params: {
         date: date || undefined,
-        period,
+        metric: 'turnover',
         market: market || 'both',
-        limit,
-        rankingType,
+        limit: Math.max(limit, 100),
         wtype: kind || undefined,
+        period,
+        rankingType,
         _ts: Date.now(),
       },
-      headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' },
-    }),
-    '報酬排行查詢失敗',
-  )
+      headers,
+    })
+    const data = resp.data || {}
+    const rows = rankingRowsByReturn(data, rankingType, limit)
+    const periodKey = String(period || 'daily').toLowerCase()
+    return {
+      success: true,
+      date: data.date || date || null,
+      period: periodKey,
+      market: data.market || market,
+      type: kind || data.type || null,
+      rankingType,
+      rows,
+      fallback: true,
+      fallbackDailyOnly: periodKey !== 'daily' && periodKey !== 'day' && periodKey !== 'd',
+    }
+  }
 }
 
 export async function fetchTimeseries({ code, limitDays = 90, start, end } = {}) {
