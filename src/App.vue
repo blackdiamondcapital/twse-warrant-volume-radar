@@ -1462,7 +1462,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="search-card panel">
+      <div class="search-card panel search-card--compact">
         <button
           type="button"
           class="search-card__head search-card__head--toggle"
@@ -1544,7 +1544,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="search-card panel">
+      <div class="search-card panel search-card--compact">
         <button
           type="button"
           class="search-card__head search-card__head--toggle"
@@ -2328,6 +2328,64 @@ onUnmounted(() => {
 .search-basic {
   display: grid;
   gap: 0.7rem;
+}
+
+.search-card--compact {
+  padding: 0.62rem 0.78rem 0.72rem;
+  border-radius: 14px;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 248, 230, 0.06);
+}
+.search-card--compact .search-card__head h3 {
+  font-size: 0.92rem;
+}
+.search-card--compact .search-card__head .muted {
+  font-size: 0.76rem;
+}
+.search-card--compact .search-card__head--toggle[aria-expanded='true'] {
+  margin-bottom: 0.48rem;
+}
+.search-card--compact .search-card__toggle {
+  font-size: 0.82rem;
+}
+.search-card--compact .search-card__toggle i {
+  font-size: 0.74rem;
+}
+.search-card--compact .search-basic {
+  gap: 0.45rem;
+}
+.search-card--compact .search-chip-row {
+  gap: 0.38rem;
+}
+.search-card--compact .search-chip-label {
+  flex: 0 0 5.5rem;
+  font-size: 0.8rem;
+}
+.search-card--compact .chip-btn,
+.search-card--compact .period-chip,
+.search-card--compact .ranking-type-chip {
+  padding: 0.2rem 0.54rem;
+  font-size: 0.74rem;
+}
+.search-card--compact .search-range-table {
+  border-radius: 10px;
+}
+.search-card--compact .search-range-table__head,
+.search-card--compact .search-range-table__row {
+  padding: 0.38rem 0.55rem;
+  gap: 0.28rem;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 1fr) 0.95rem minmax(0, 1fr);
+}
+.search-card--compact .search-range-table__head {
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  font-size: 0.76rem;
+}
+.search-card--compact .search-range-table__row > span:first-child {
+  font-size: 0.8rem;
+}
+.search-card--compact .search-range-table input {
+  padding: 0.28rem 0.38rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
 }
 .search-chip-row {
   display: flex;
@@ -3378,6 +3436,15 @@ onUnmounted(() => {
   }
   .search-chip-label {
     flex: none;
+  }
+  .search-card--compact .search-range-table__head,
+  .search-card--compact .search-range-table__row {
+    padding: 0.34rem 0.48rem;
+    grid-template-columns: minmax(4.8rem, 0.85fr) minmax(0, 1fr) 0.8rem minmax(0, 1fr);
+  }
+  .search-card--compact .search-range-table__head {
+    grid-template-columns: minmax(4.8rem, 0.85fr) minmax(0, 1fr) minmax(0, 1fr);
+    font-size: 0.72rem;
   }
   .search-range-table__head,
   .search-range-table__row {
