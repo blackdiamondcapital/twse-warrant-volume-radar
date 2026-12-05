@@ -22,6 +22,7 @@ import { exportMasterToExcel } from './utils/exportMasterExcel.js'
 import { exportHeatToExcel } from './utils/exportHeatExcel.js'
 import { excelDownloadStatus } from './utils/downloadExcel.js'
 import { buildMasterSearchParams } from './utils/masterSearchParams.js'
+import { loadOneClickParams, saveOneClickParams, ONE_CLICK_DEFAULTS } from './utils/oneClickWarrantFilter.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
 import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
@@ -99,6 +100,13 @@ const filters = reactive({
   changePctMax: '',
   daysMin: '',
   daysMax: '',
+  avgVolumeMin: '',
+  avgVolumeMax: '',
+  avgVolumeDays: '5',
+  moneynessMin: '',
+  moneynessMax: '',
+  gearingMin: '',
+  gearingMax: '',
   sort: 'expiry',
   sortDir: 'asc',
   page: 1,
@@ -108,9 +116,11 @@ const filters = reactive({
 const MASTER_SORT_OPTIONS = [
   { key: 'expiry', label: '到期日' },
   { key: 'volume', label: '成交量' },
+  { key: 'avg_volume', label: '近5日均量' },
   { key: 'exercise', label: '履約價' },
   { key: 'days', label: '剩餘天數' },
   { key: 'close', label: '收盤' },
+  { key: 'nominal_leverage', label: '名目槓桿' },
 ]
 
 function sortNum(v) {
@@ -161,6 +171,12 @@ function applyMasterSort(rows) {
       if (!cmp) cmp = compareText(a.underlying_name, b.underlying_name, dir)
     } else if (key === 'volume') {
       cmp = compareNullableNum(sortNum(a.volume), sortNum(b.volume), dir)
+    } else if (key === 'avg_volume') {
+      cmp = compareNullableNum(sortNum(a.avg_volume_5), sortNum(b.avg_volume_5), dir)
+    } else if (key === 'nominal_leverage') {
+      cmp = compareNullableNum(sortNum(a.nominal_leverage), sortNum(b.nominal_leverage), dir)
+    } else if (key === 'moneyness_pct') {
+      cmp = compareNullableNum(sortNum(a.moneyness_pct), sortNum(b.moneyness_pct), dir)
     } else if (key === 'days') {
       cmp = compareNullableNum(resolveDaysToExpiry(a), resolveDaysToExpiry(b), dir)
     } else if (key === 'close') {
@@ -223,6 +239,10 @@ const basicSectionOpen = ref(false)
 const advSectionOpen = ref(false)
 const searchWarrantQ = ref('')
 const searchUnderlyingQ = ref('')
+const oneClickParams = reactive(loadOneClickParams())
+const oneClickSettingsOpen = ref(false)
+const oneClickSaveHint = ref('')
+const oneClickActive = ref(false)
 const DAYS_PRESETS = [
   { key: 'none', label: '不限', max: null },
   { key: '7', label: '7日內', max: 7 },
@@ -439,6 +459,7 @@ const heatSummaryLabel = computed(() => {
 
 const masterSearchSummary = computed(() => {
   const parts = []
+  if (oneClickActive.value) parts.push('一鍵篩選')
   if (filters.q?.trim()) parts.push(`關鍵字「${filters.q.trim()}」`)
   if (filters.type) parts.push(filters.type)
   const ratioMin = numOrUndef(filters.ratioMin)
@@ -476,9 +497,10 @@ async function loadMaster() {
   loadingMaster.value = true
   try {
     const codeQuery = isCodeLikeMasterQuery(filters.q)
+    const keepOneClick = oneClickActive.value || numOrUndef(filters.avgVolumeMin) != null || numOrUndef(filters.gearingMin) != null
 
     // 標的／權證代號：優先精確比對
-    if (codeQuery) {
+    if (codeQuery && !keepOneClick) {
       statusText.value = '載入當頁代號結果…'
       const lookupFilters = buildStockCodeLookupFilters(filters)
       const data = await fetchMasterSearch(buildMasterSearchParams(lookupFilters, numOrUndef, {
@@ -508,8 +530,15 @@ async function loadMaster() {
     }))
     if (loadRequestId !== masterLoadRequestId) return
     masterRows.value = keepUnexpiredRows(data.data || [])
-    masterTotal.value = data.total || 0
-    statusText.value = `未到期主檔 ${data.total?.toLocaleString?.() || 0} 檔 · 顯示第 ${data.page} 頁`
+    if (keepOneClick) {
+      masterRows.value = filterMasterRowsByQuery(masterRows.value, filters.q)
+    }
+    masterTotal.value = Number(data.total) || masterRows.value.length
+    statusText.value = keepOneClick
+      ? (masterRows.value.length
+        ? `一鍵篩選「${String(filters.q).trim()}」${filters.type || ''} 符合 ${masterTotal.value.toLocaleString()} 檔`
+        : '一鍵篩選沒有符合的權證，可調整參數後再試')
+      : `未到期主檔 ${masterTotal.value.toLocaleString()} 檔 · 顯示第 ${data.page} 頁`
     scheduleMasterPriceEnrich()
   } catch (err) {
     if (loadRequestId !== masterLoadRequestId) return
@@ -894,8 +923,64 @@ const daysPresetKey = computed(() => {
 })
 
 async function onSearch() {
+  oneClickActive.value = false
   applySearchBoxesToFilters()
   filters.page = 1
+  masterScreenerOpen.value = true
+  engineView.value = 'screener'
+  showMasterResults.value = true
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+  await loadMaster()
+}
+
+function persistOneClickParams() {
+  Object.assign(oneClickParams, saveOneClickParams(oneClickParams))
+  oneClickSaveHint.value = '已保存'
+  window.setTimeout(() => { if (oneClickSaveHint.value === '已保存') oneClickSaveHint.value = '' }, 1800)
+}
+
+function resetOneClickParams() {
+  Object.assign(oneClickParams, { ...ONE_CLICK_DEFAULTS })
+  persistOneClickParams()
+}
+
+function applyOneClickToFilters() {
+  const p = oneClickParams
+  const abs = Math.abs(Number(p.moneynessAbs) || 0)
+  filters.daysMin = String(p.daysMin ?? '')
+  filters.daysMax = ''
+  filters.closeMin = String(p.closeMin ?? '')
+  filters.closeMax = ''
+  filters.volumeMin = ''
+  filters.volumeMax = ''
+  filters.avgVolumeDays = String(p.avgVolumeDays || 5)
+  filters.avgVolumeMin = String(p.avgVolumeMin ?? '')
+  filters.avgVolumeMax = ''
+  filters.moneynessMin = String(-abs)
+  filters.moneynessMax = String(abs)
+  filters.gearingMin = String(p.gearingMin ?? '')
+  filters.gearingMax = String(p.gearingMax ?? '')
+  filters.sort = 'avg_volume'
+  filters.sortDir = 'desc'
+  filters.page = 1
+}
+
+async function onOneClickScreener() {
+  applySearchBoxesToFilters()
+  const underlying = String(searchUnderlyingQ.value || filters.q || '').trim()
+  if (!underlying) {
+    statusText.value = '請先輸入標的股票代號或名稱'
+    return
+  }
+  if (filters.type !== '認購' && filters.type !== '認售') {
+    statusText.value = '請先選擇認購或認售'
+    return
+  }
+  persistOneClickParams()
+  oneClickActive.value = true
+  filters.q = underlying
+  applyOneClickToFilters()
   masterScreenerOpen.value = true
   engineView.value = 'screener'
   showMasterResults.value = true
@@ -1091,6 +1176,14 @@ function clearFundamentalFilters() {
   filters.changePctMax = ''
   filters.daysMin = ''
   filters.daysMax = ''
+  filters.avgVolumeMin = ''
+  filters.avgVolumeMax = ''
+  filters.avgVolumeDays = '5'
+  filters.moneynessMin = ''
+  filters.moneynessMax = ''
+  filters.gearingMin = ''
+  filters.gearingMax = ''
+  oneClickActive.value = false
   filters.page = 1
   if (showMasterResults.value) loadMaster()
 }
@@ -1503,6 +1596,68 @@ onUnmounted(() => {
               <span class="search-range-table__dash">—</span>
               <input v-model="filters.expiryTo" type="date" aria-label="結束日期" />
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="one-click-card panel">
+        <div class="one-click-card__row">
+          <button
+            type="button"
+            class="primary search-actions__search one-click-card__run"
+            :disabled="loadingMaster"
+            @click="onOneClickScreener"
+          >
+            <i class="fas fa-bolt" aria-hidden="true"></i>
+            {{ loadingMaster && oneClickActive ? '篩選中…' : '一鍵權證篩選' }}
+          </button>
+          <button type="button" class="search-actions__ghost" @click="oneClickSettingsOpen = !oneClickSettingsOpen">
+            {{ oneClickSettingsOpen ? '收合參數' : '調整參數' }}
+          </button>
+          <span v-if="oneClickSaveHint" class="muted">{{ oneClickSaveHint }}</span>
+        </div>
+        <p class="one-click-card__hint muted">
+          針對目前標的與認購／認售，同時符合剩餘天數、價內外、收盤、近{{ oneClickParams.avgVolumeDays }}日均量與名目槓桿（不含技術面、隱含波動率、實質槓桿）。預設依近{{ oneClickParams.avgVolumeDays }}日均量由大到小。
+        </p>
+        <div v-show="oneClickSettingsOpen" class="search-range-table one-click-card__table">
+          <div class="search-range-table__head">
+            <span>條件</span>
+            <span>最低值（含）</span>
+            <span>最高值（含）</span>
+          </div>
+          <div class="search-range-table__row">
+            <span>剩餘天數</span>
+            <input v-model.number="oneClickParams.daysMin" type="number" min="0" step="1" />
+            <span class="search-range-table__dash">以上</span>
+            <span class="one-click-card__fixed">不限</span>
+          </div>
+          <div class="search-range-table__row">
+            <span>價內／價外（%）</span>
+            <input v-model.number="oneClickParams.moneynessAbs" type="number" min="0" step="1" />
+            <span class="search-range-table__dash">±</span>
+            <span class="one-click-card__fixed">價內到價外</span>
+          </div>
+          <div class="search-range-table__row">
+            <span>權證收盤（元）</span>
+            <input v-model.number="oneClickParams.closeMin" type="number" min="0" step="0.1" />
+            <span class="search-range-table__dash">以上</span>
+            <span class="one-click-card__fixed">不限</span>
+          </div>
+          <div class="search-range-table__row">
+            <span>近5日均量（張）</span>
+            <input v-model.number="oneClickParams.avgVolumeMin" type="number" min="0" step="1" />
+            <span class="search-range-table__dash">以上</span>
+            <span class="one-click-card__fixed">不限</span>
+          </div>
+          <div class="search-range-table__row">
+            <span>名目槓桿（倍）</span>
+            <input v-model.number="oneClickParams.gearingMin" type="number" min="0" step="0.1" />
+            <span class="search-range-table__dash">—</span>
+            <input v-model.number="oneClickParams.gearingMax" type="number" min="0" step="0.1" />
+          </div>
+          <div class="one-click-card__save-row">
+            <button type="button" class="search-actions__ghost" @click="persistOneClickParams">儲存參數</button>
+            <button type="button" class="search-actions__ghost" @click="resetOneClickParams">恢復預設</button>
           </div>
         </div>
       </div>
@@ -2206,6 +2361,39 @@ onUnmounted(() => {
   padding: 0.42rem 0.5rem;
   border-radius: 10px;
   border-color: rgba(232, 201, 138, 0.22);
+}
+.one-click-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.95rem 1rem 1rem;
+}
+.one-click-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.one-click-card__run {
+  min-height: 2.85rem;
+}
+.one-click-card__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.one-click-card__table {
+  margin-top: 0.15rem;
+}
+.one-click-card__fixed {
+  color: rgba(226, 232, 240, 0.55);
+  font-size: 0.82rem;
+}
+.one-click-card__save-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding-top: 0.35rem;
 }
 .search-actions {
   display: flex;
@@ -3155,12 +3343,15 @@ onUnmounted(() => {
     grid-template-columns: minmax(5.4rem, 0.9fr) minmax(0, 1fr) minmax(0, 1fr);
     font-size: 0.8rem;
   }
-  .search-actions {
+  .search-actions,
+  .one-click-card__row,
+  .one-click-card__save-row {
     flex-direction: column;
     align-items: stretch;
   }
   .search-actions__search,
-  .search-actions__ghost {
+  .search-actions__ghost,
+  .one-click-card__run {
     justify-content: center;
   }
 }

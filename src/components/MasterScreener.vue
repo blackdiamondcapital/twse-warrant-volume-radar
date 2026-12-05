@@ -56,6 +56,9 @@ const allColumns = [
   { key: 'price_change', label: '漲跌', align: 'num', sortKey: 'price_change' },
   { key: 'change_pct', label: '漲跌幅', align: 'num', sortKey: 'change_pct' },
   { key: 'volume', label: '成交量', align: 'num', sortKey: 'volume' },
+  { key: 'avg_volume', label: '近5日均量', headerLines: ['近5日', '均量'], align: 'num', sortKey: 'avg_volume' },
+  { key: 'moneyness', label: '價內外', align: 'num', sortKey: 'moneyness_pct' },
+  { key: 'gearing', label: '名目槓桿', headerLines: ['名目', '槓桿'], align: 'num', sortKey: 'nominal_leverage' },
   { key: 'exercise', label: '履約價', align: 'num', sortKey: 'exercise' },
   { key: 'days', label: '剩餘天數', headerLines: ['剩餘', '天數'], align: 'num', sortKey: 'days' },
   { key: 'expiry', label: '到期日', align: 'center', sortKey: 'expiry' },
@@ -123,6 +126,15 @@ function fmtExpiryShort(row) {
 function fmtDays(row) {
   const days = resolveDaysToExpiry(row)
   return days == null ? '—' : days
+}
+
+function fmtMoneyness(row) {
+  const v = sortNum(row?.moneyness_pct)
+  if (v == null) return '—'
+  const abs = fmt(Math.abs(v), 1)
+  if (v > 0.05) return `價內 ${abs}%`
+  if (v < -0.05) return `價外 ${abs}%`
+  return `平價 ${abs}%`
 }
 
 function daysClass(row) {
@@ -221,6 +233,9 @@ function changeToneClass(n) {
             <col class="col-change" />
             <col class="col-change-pct" />
             <col class="col-volume" />
+            <col class="col-avg-volume" />
+            <col class="col-moneyness" />
+            <col class="col-gearing" />
             <col class="col-exercise" />
             <col class="col-days" />
             <col class="col-expiry" />
@@ -296,6 +311,9 @@ function changeToneClass(n) {
                 {{ fmtSignedPct(rowChangePct(row)) }}
               </td>
               <td class="num mono col-volume">{{ fmt(row.volume, 0) }}</td>
+              <td class="num mono col-avg-volume">{{ fmt(row.avg_volume_5, 0) }}</td>
+              <td class="num mono col-moneyness">{{ fmtMoneyness(row) }}</td>
+              <td class="num mono col-gearing">{{ fmt(row.nominal_leverage, 2) }}</td>
               <td class="num mono col-exercise">{{ fmt(row.latest_exercise_price) }}</td>
               <td class="num mono cell-days col-days" :class="daysClass(row)">
                 {{ fmtDays(row) }}
