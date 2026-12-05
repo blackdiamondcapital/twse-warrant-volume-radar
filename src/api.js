@@ -27,6 +27,31 @@ export async function fetchMasterDetail(code) {
   return unwrap(await api.get(`/warrants/portal/master/${encodeURIComponent(code)}`), '主檔詳情失敗')
 }
 
+/** 標的現股收盤（一鍵篩選價內外／槓桿用；相容 2330 與 2330.TW） */
+export async function fetchUnderlyingSpotClose(underlyingCode) {
+  const raw = String(underlyingCode || '').trim().toUpperCase()
+  const base = raw.replace(/\.(TW|TWO|TAI)$/i, '').replace(/\./g, '')
+  if (!base) return null
+  const candidates = [`${base}.TW`, `${base}.TWO`, base]
+  for (const sym of candidates) {
+    try {
+      const resp = await api.get(`/stock/${encodeURIComponent(sym)}/prices`, {
+        params: { _ts: Date.now() },
+        headers: { 'Cache-Control': 'no-store' },
+      })
+      const payload = unwrap(resp, '讀取標的股價失敗')
+      const rows = Array.isArray(payload?.data) ? payload.data : []
+      if (!rows.length) continue
+      const last = rows[rows.length - 1]
+      const close = Number(last?.close_price ?? last?.close)
+      if (Number.isFinite(close) && close > 0) return close
+    } catch {
+      /* try next symbol */
+    }
+  }
+  return null
+}
+
 export async function fetchDates(limit = 120, market = 'both') {
   const data = unwrap(await api.get('/warrants/dates', { params: { limit, market } }), '載入日期失敗')
   return data.dates || []

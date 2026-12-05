@@ -8,6 +8,7 @@ import {
   fetchRankings,
   fetchTimeseries,
   importLatestWarrants,
+  fetchUnderlyingSpotClose,
 } from './api'
 import { fetchStockPriceHistory } from './services/api.js'
 import { buildOAuthStartUrl } from './lib/oauthStart'
@@ -23,6 +24,7 @@ import { exportHeatToExcel } from './utils/exportHeatExcel.js'
 import { excelDownloadStatus } from './utils/downloadExcel.js'
 import { buildMasterSearchParams } from './utils/masterSearchParams.js'
 import { loadOneClickParams, saveOneClickParams, ONE_CLICK_DEFAULTS } from './utils/oneClickWarrantFilter.js'
+import { filterRowsForOneClick } from './utils/oneClickWarrantMetrics.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
 import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
@@ -522,18 +524,30 @@ async function loadMaster() {
       return
     }
 
-    const data = await fetchMasterSearch(buildMasterSearchParams(filters, numOrUndef, {
+    const apiFilters = keepOneClick
+      ? { ...filters, moneynessMin: '', moneynessMax: '', gearingMin: '', gearingMax: '' }
+      : filters
+    const data = await fetchMasterSearch(buildMasterSearchParams(apiFilters, numOrUndef, {
       page: filters.page,
       pageSize: filters.pageSize,
-      sort: filters.sort,
-      sortDir: filters.sortDir,
+      sort: keepOneClick ? 'avg_volume' : filters.sort,
+      sortDir: keepOneClick ? 'desc' : filters.sortDir,
     }))
     if (loadRequestId !== masterLoadRequestId) return
-    masterRows.value = keepUnexpiredRows(data.data || [])
+    let rows = keepUnexpiredRows(data.data || [])
     if (keepOneClick) {
-      masterRows.value = filterMasterRowsByQuery(masterRows.value, filters.q)
+      rows = filterMasterRowsByQuery(rows, filters.q)
+      const spot = await fetchUnderlyingSpotClose(filters.q)
+      if (!Number.isFinite(spot)) {
+        masterRows.value = []
+        masterTotal.value = 0
+        statusText.value = '無法取得標的股價，價內外／槓桿條件無法套用，請稍後再試'
+        return
+      }
+      rows = filterRowsForOneClick(rows, oneClickParams, spot)
     }
-    masterTotal.value = Number(data.total) || masterRows.value.length
+    masterRows.value = rows
+    masterTotal.value = keepOneClick ? rows.length : (Number(data.total) || rows.length)
     statusText.value = keepOneClick
       ? (masterRows.value.length
         ? `一鍵篩選「${String(filters.q).trim()}」${filters.type || ''} 符合 ${masterTotal.value.toLocaleString()} 檔`
@@ -964,6 +978,7 @@ function applyOneClickToFilters() {
   filters.sort = 'avg_volume'
   filters.sortDir = 'desc'
   filters.page = 1
+  filters.pageSize = Math.max(Number(filters.pageSize) || 50, 200)
 }
 
 async function onOneClickScreener() {
