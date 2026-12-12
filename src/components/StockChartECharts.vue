@@ -20486,7 +20486,9 @@ onUnmounted(() => {
   padding: 0 !important;
 }
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls > .mobile-fs-toolbar-nav-row {
+  order: -1;
   margin-top: 0;
+  margin-bottom: 2px;
   gap: 6px;
 }
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn,
