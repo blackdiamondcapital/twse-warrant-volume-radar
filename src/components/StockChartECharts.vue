@@ -12137,7 +12137,7 @@ onUnmounted(() => {
     >
       <template v-if="!props.multiTileMode || isFullscreen">
       <div
-        v-if="showMobileFsToolbarCollapseUi"
+        v-if="showMobileFsToolbarCollapseUi && mobileFsToolbarCollapsed"
         class="mobile-fs-toolbar-nav-row"
       >
         <button
@@ -12151,7 +12151,6 @@ onUnmounted(() => {
           <span>返回</span>
         </button>
         <button
-          v-if="mobileFsToolbarCollapsed"
           type="button"
           class="mobile-fs-toolbar-expand"
           aria-expanded="false"
@@ -12160,21 +12159,11 @@ onUnmounted(() => {
           <i class="fas fa-chevron-down" aria-hidden="true"></i>
           <span>展開</span>
         </button>
-        <button
-          v-else
-          type="button"
-          class="mobile-fs-toolbar-collapse-btn"
-          aria-expanded="true"
-          @click="mobileFsToolbarCollapsed = true"
-        >
-          <i class="fas fa-chevron-up" aria-hidden="true"></i>
-          <span>收合</span>
-        </button>
       </div>
       <!-- 時間週期控制區 -->
       <div
         ref="frequencyControlsRef"
-        v-if="!showMobileFsToolbarCollapseUi || !mobileFsToolbarCollapsed"
+        v-show="!showMobileFsToolbarCollapseUi || !mobileFsToolbarCollapsed"
         class="frequency-controls"
         :class="{ 'fullscreen-active': isFullscreen }"
       >
@@ -12602,6 +12591,30 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
+        </div>
+        <div
+          v-if="showMobileFsToolbarCollapseUi"
+          class="mobile-fs-toolbar-nav-row"
+        >
+          <button
+            type="button"
+            class="mobile-fs-toolbar-back-btn"
+            :disabled="!canNavigateBack"
+            aria-label="返回上一頁"
+            @click="onMobileFsToolbarBack($event)"
+          >
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="mobile-fs-toolbar-collapse-btn"
+            aria-expanded="true"
+            @click="mobileFsToolbarCollapsed = true"
+          >
+            <i class="fas fa-chevron-up" aria-hidden="true"></i>
+            <span>收合</span>
+          </button>
         </div>
       </div>
 
@@ -18647,16 +18660,16 @@ onUnmounted(() => {
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 8px !important;
-    padding: 8px !important;
-    background: linear-gradient(180deg, rgba(16, 22, 36, 0.96), rgba(8, 12, 22, 0.94));
-    border: 1px solid rgba(232, 201, 138, 0.22);
-    border-radius: 16px;
+    gap: 10px !important;
+    padding: 10px !important;
+    background: linear-gradient(180deg, rgba(12, 18, 34, 0.94), rgba(10, 16, 30, 0.9));
+    border: 1px solid rgba(96, 165, 250, 0.14);
+    border-radius: 18px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   }
-  .stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
-    gap: 8px !important;
-    padding: 8px 8px 6px !important;
+  .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls > .mobile-fs-toolbar-nav-row {
+    order: 4;
+    margin-top: 2px;
   }
 
   /* 手機版週期行：一般圖表週期在上、工具在下；權證改單列 */
@@ -18702,8 +18715,14 @@ onUnmounted(() => {
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-period-label {
     flex-shrink: 0;
-    align-self: flex-start;
+    align-self: center;
     margin-top: 0;
+    min-height: 42px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
   }
 
   /* 顯示根數：緊湊版 */
@@ -20396,132 +20415,25 @@ onUnmounted(() => {
   }
 }
 
-/* 權證引擎全螢幕工具列：頂列返回，其下日線＋報價一列、圖示一列 */
-.stock-chart.stock-chart--warrant.is-fullscreen .chart-header,
-.stock-chart.stock-chart--warrant:fullscreen .chart-header {
-  padding: 8px 10px 6px !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .frequency-controls,
-.stock-chart.stock-chart--warrant:fullscreen .frequency-controls {
-  display: flex !important;
-  flex-direction: column !important;
-  flex-wrap: nowrap !important;
-  align-items: stretch !important;
-  justify-content: flex-start !important;
-  gap: 6px !important;
-  padding: 8px !important;
-  overflow: visible !important;
-  border: 1px solid rgba(232, 201, 138, 0.28) !important;
-  border-radius: 14px !important;
-  background: linear-gradient(180deg, rgba(16, 22, 36, 0.96), rgba(8, 12, 22, 0.94)) !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-row,
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-row--warrant,
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-main,
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-main--warrant,
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-period-tools {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  gap: 8px !important;
-  padding-bottom: 0 !important;
-  border-bottom: none !important;
-  overflow: hidden !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .visible-count-stepper {
-  flex: 0 0 auto !important;
-  height: 34px !important;
-  border-color: rgba(232, 201, 138, 0.28) !important;
-  background: rgba(15, 20, 32, 0.86) !important;
-}
+/* 權證引擎全螢幕工具列：結構比照主站（同一張卡：週期列 → 圖示列 → 返回／收合） */
 .stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar {
-  flex: 1 1 auto !important;
-  justify-content: flex-end !important;
-  flex-wrap: nowrap !important;
-  overflow: hidden !important;
-  height: 34px;
-  box-sizing: border-box;
-  align-items: center !important;
-  gap: 6px !important;
-  min-width: 0 !important;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
 }
 .stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar__date {
-  display: none !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary,
-.stock-chart.stock-chart--warrant.is-fullscreen .kline-search-cluster,
-.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-toggle,
-.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-actions,
-.stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-actions-buttons {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: nowrap !important;
-  justify-content: flex-start !important;
-  align-items: center !important;
-  gap: 6px !important;
-  width: auto !important;
-  max-width: none !important;
-  min-width: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  order: 0 !important;
-  grid-column: auto !important;
-  grid-row: auto !important;
-  justify-self: auto !important;
-  background: transparent !important;
-  border: none !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-secondary {
-  width: 100% !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__caret {
-  display: none !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .kline-mode-icon-dropdown__trigger,
-.stock-chart.stock-chart--warrant.is-fullscreen .mode-btn,
-.stock-chart.stock-chart--warrant.is-fullscreen .action-icon-btn {
-  width: 38px !important;
-  height: 38px !important;
-  min-width: 38px !important;
-  min-height: 38px !important;
-  padding: 0 !important;
-  gap: 0 !important;
-  border-radius: 11px !important;
-  border: 1px solid rgba(232, 201, 138, 0.28) !important;
-  background: rgba(15, 20, 32, 0.86) !important;
-  color: #f7edd4 !important;
-  box-shadow: none !important;
-}
-.stock-chart.stock-chart--warrant.is-fullscreen .action-icon-btn.active,
-.stock-chart.stock-chart--warrant.is-fullscreen .mode-btn.active {
-  border-color: rgba(232, 201, 138, 0.75) !important;
-  color: #e8c98a !important;
-  background: rgba(40, 32, 16, 0.9) !important;
+  display: none;
 }
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box,
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box--mobile-panel,
 .stock-chart.stock-chart--warrant.is-fullscreen .mobile-toolbar-search-trigger {
   display: none !important;
 }
-.stock-chart.stock-chart--warrant.is-fullscreen .mobile-fs-toolbar-nav-row {
-  margin: 0 0 6px !important;
-}
-
-
 .stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed.is-fullscreen .frequency-controls,
 .stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:fullscreen .frequency-controls,
 .stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:-webkit-full-screen .frequency-controls {
   display: none !important;
-}
-
-@media (max-width: 768px) {
-  .stock-chart.stock-chart--warrant.is-fullscreen .frequency-controls {
-    display: flex !important;
-    flex-direction: column !important;
-  }
 }
 
 </style>
