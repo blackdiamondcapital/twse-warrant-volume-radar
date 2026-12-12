@@ -10778,7 +10778,7 @@ function renderChart() {
           z: 3
         }
       ] : []),
-      // 多空線：上彎紅、下彎天藍；窄螢幕加粗以便辨識。
+      // 多空趨勢線：細線疊在 K 線上（上彎紅、下彎天藍）
       ...(showHMA.value && hma ? [
         {
           name: `多空線(${hmaParams.value.period})`,
@@ -10789,7 +10789,7 @@ function renderChart() {
           smooth: true,
           clip: true,
           lineStyle: {
-            width: hmaMobileMaLegend ? (isIndex ? 1.8 : 2.2) : (isIndex ? 3 : 4),
+            width: hmaMobileMaLegend ? (isIndex ? 1 : 1.15) : (isIndex ? 1.15 : 1.25),
             color: '#38bdf8',
           },
           showSymbol: false,
@@ -10804,7 +10804,7 @@ function renderChart() {
           smooth: true,
           clip: true,
           lineStyle: {
-            width: hmaMobileMaLegend ? (isIndex ? 1.8 : 2.2) : (isIndex ? 3 : 4),
+            width: hmaMobileMaLegend ? (isIndex ? 1 : 1.15) : (isIndex ? 1.15 : 1.25),
             color: '#ef4444',
           },
           showSymbol: false,
