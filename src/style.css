@@ -43,6 +43,26 @@
 
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; min-height: 100%; }
+
+/* 與主站 HeaderNav 相同：iPhone PWA 動態島 env() 常為 0，商標需下限 59px */
+html.qg-standalone .topbar,
+html.qg-ios-pwa .topbar {
+  padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 480px) {
+    html.qg-standalone .topbar,
+    html.qg-ios-pwa .topbar {
+      padding-top: calc(0.65rem + max(env(safe-area-inset-top, 0px), 59px));
+    }
+  }
+  @media (display-mode: standalone) and (max-width: 480px),
+    (display-mode: fullscreen) and (max-width: 480px) {
+    .topbar {
+      padding-top: calc(0.65rem + max(env(safe-area-inset-top, 0px), 59px));
+    }
+  }
+}
 body {
   min-height: 100vh;
   background:

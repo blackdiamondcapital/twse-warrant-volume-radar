@@ -1364,17 +1364,19 @@ onUnmounted(() => {
   <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
     <PwaInstallPrompt />
     <div ref="topbarRef" class="topbar">
-      <div class="home-link" aria-label="QuantGems 權證引擎">
-        <span class="home-link-brand">QuantGems®</span>
-        <span class="home-link-tag">
-          <span class="home-link-site">權證引擎</span>
-        </span>
-      </div>
-      <div class="auth-box">
+      <div class="topbar-start">
+        <div class="home-link" aria-label="QuantGems 權證引擎">
+          <span class="home-link-brand">QuantGems®</span>
+          <span class="home-link-tag">
+            <span class="home-link-site">權證引擎</span>
+          </span>
+        </div>
         <a class="btn-home-site" :href="MAIN_SITE_URL" rel="noopener noreferrer">
           <span class="btn-home-site__full">返回主站</span>
           <span class="btn-home-site__short">主站</span>
         </a>
+      </div>
+      <div class="auth-box">
         <template v-if="isAuthenticated">
           <button
             v-if="authNameHidden"
@@ -2037,12 +2039,19 @@ onUnmounted(() => {
     }
   }
 }
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
+}
 .home-link {
   display: inline-flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 10px;
-  flex-shrink: 0;
+  flex-shrink: 1;
   min-width: 0;
   font-size: 1.42rem;
   line-height: 1;
@@ -2155,7 +2164,7 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: 0.5rem;
   min-width: 0;
-  flex: 1;
+  flex: 0 0 auto;
 }
 .btn-home-site {
   display: inline-flex;
@@ -3500,6 +3509,9 @@ onUnmounted(() => {
   }
   .home-link-site {
     letter-spacing: 0.14em;
+  }
+  .topbar-start {
+    gap: 0.4rem;
   }
   .auth-box {
     gap: 0.35rem;
