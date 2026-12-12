@@ -129,12 +129,12 @@ function consumeOAuthCallbackFromUrl() {
   let oauthError = url.searchParams.get('error')
   let provider = url.searchParams.get('provider')
 
-  // Non-product handoff may put token in hash
-  if (!oauthToken && url.hash) {
+  // Safari 可能清掉 query，主站交接也會把 token 放在 hash
+  if (url.hash) {
     const hash = new URLSearchParams(url.hash.replace(/^#/, ''))
-    oauthToken = hash.get('token') || oauthToken
-    oauthError = hash.get('error') || oauthError
-    provider = hash.get('provider') || provider
+    oauthToken = oauthToken || hash.get('token')
+    oauthError = oauthError || hash.get('error')
+    provider = provider || hash.get('provider')
   }
 
   if (oauthToken || oauthError) {
