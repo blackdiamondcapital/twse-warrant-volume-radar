@@ -11,7 +11,7 @@ import {
   fetchUnderlyingSpotClose,
 } from './api'
 import { fetchStockPriceHistory } from './services/api.js'
-import { buildOAuthStartUrl } from './lib/oauthStart'
+import { buildOAuthStartUrl, isStandalonePwa, syncAuthTokenToMainSite } from './lib/oauthStart'
 import { useAuth } from './lib/auth'
 import MasterScreener from './components/MasterScreener.vue'
 import WarrantHeatView from './components/WarrantHeatView.vue'
@@ -1278,13 +1278,66 @@ watch(heatMarket, async () => {
   await loadRankings()
 })
 
+function isIphoneDevice() {
+  if (typeof navigator === 'undefined') return false
+  return /iPhone|iPod/.test(String(navigator.userAgent || ''))
+}
+
+function measureSafeAreaTop() {
+  try {
+    const probe = document.createElement('div')
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px);'
+    document.documentElement.appendChild(probe)
+    const px = Number.parseFloat(window.getComputedStyle(probe).paddingTop) || 0
+    probe.remove()
+    return px
+  } catch {
+    return 0
+  }
+}
+
+function applyIphoneTopbarSafeArea() {
+  const html = document.documentElement
+  const standalone = isStandalonePwa()
+  const iphone = isIphoneDevice()
+  try {
+    html.classList.toggle('qg-standalone', standalone)
+    html.classList.toggle('qg-ios-pwa', iphone && standalone)
+  } catch {}
+  const topbar = document.querySelector('.topbar')
+  if (!topbar) return
+  const safeTop = measureSafeAreaTop()
+  /* iPhone PWA：動態島機型 env() 常為 0，商標會被頂部狀態列蓋住 */
+  const pad = iphone && standalone ? Math.max(safeTop, 64) : Math.max(safeTop, iphone ? 12 : 0)
+  topbar.style.setProperty('padding-top', `calc(0.65rem + ${pad}px)`)
+  const height = Math.round(topbar.getBoundingClientRect().height || 0)
+  if (height > 0) {
+    html.style.setProperty('--qg-warrant-sticky-nav-top', `${height}px`)
+  }
+}
+
+let topbarSafeAreaCleanup = () => {}
+
 onMounted(async () => {
+  applyIphoneTopbarSafeArea()
+  await nextTick()
+  applyIphoneTopbarSafeArea()
+  const onSafeAreaSync = () => applyIphoneTopbarSafeArea()
+  window.addEventListener('resize', onSafeAreaSync)
+  window.addEventListener('orientationchange', onSafeAreaSync)
+  topbarSafeAreaCleanup = () => {
+    window.removeEventListener('resize', onSafeAreaSync)
+    window.removeEventListener('orientationchange', onSafeAreaSync)
+  }
+
   authNameHidden.value = readAuthNameHidden()
   const oauth = consumeOAuthCallbackFromUrl()
   if (oauth.error) {
     authStatus.value = `登入失敗：${oauth.error}`
   } else if (oauth.token) {
     setToken(oauth.token)
+    if (isStandalonePwa()) syncAuthTokenToMainSite(oauth.token)
     const me = await fetchCurrentUser()
     authStatus.value = me.success ? `已用 Google 登入（${planLabel.value}）` : (me.error || '登入狀態同步失敗')
   } else if (isAuthenticated.value && !user.value) {
@@ -1301,6 +1354,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopCarouselTimer()
+  topbarSafeAreaCleanup()
 })
 </script>
 
@@ -1943,7 +1997,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 0.75rem;
   margin: 0 -1rem 0.95rem;
-  padding: 0.65rem 1rem;
+  padding: calc(0.65rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 0.65rem max(1rem, env(safe-area-inset-left, 0px));
   min-width: 0;
   position: sticky;
   top: 0;
@@ -1951,6 +2005,14 @@ onUnmounted(() => {
   background: linear-gradient(180deg, rgba(6, 12, 22, 0.96) 0%, rgba(8, 12, 24, 0.92) 100%);
   border-bottom: 1px solid rgba(212, 175, 110, 0.16);
   backdrop-filter: blur(16px);
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 480px) {
+    :global(html.qg-standalone) .topbar,
+    :global(html.qg-ios-pwa) .topbar {
+      padding-top: calc(0.65rem + max(env(safe-area-inset-top, 0px), 59px));
+    }
+  }
 }
 .home-link {
   display: inline-flex;
@@ -1996,7 +2058,7 @@ onUnmounted(() => {
   margin: -0.35rem -1rem 1rem;
   padding: 0 1rem;
   position: sticky;
-  top: 52px;
+  top: var(--qg-warrant-sticky-nav-top, calc(52px + env(safe-area-inset-top, 0px)));
   z-index: 45;
   background: linear-gradient(180deg, rgba(8, 12, 24, 0.94) 0%, rgba(6, 12, 22, 0.88) 100%);
   border-bottom: 1px solid rgba(212, 175, 110, 0.14);
@@ -3406,7 +3468,7 @@ onUnmounted(() => {
     font-size: 0.78rem;
   }
   .engine-nav {
-    top: 48px;
+    top: var(--qg-warrant-sticky-nav-top, calc(48px + env(safe-area-inset-top, 0px)));
     margin-bottom: 0.75rem;
   }
   .engine-nav .nav-item {
