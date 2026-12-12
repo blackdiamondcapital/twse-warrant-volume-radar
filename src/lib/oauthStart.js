@@ -4,7 +4,7 @@
  * - iOS／Android PWA（standalone）：不可先跳 www（會被系統踢出 App 開 Safari），
  *   改在 PWA 內走後端 OAuth 回本站，再另開主站寫入 token 完成連動。
  */
-const MAIN_SITE_URL = String(import.meta.env.VITE_MAIN_SITE_URL || 'https://www.quantgems.com')
+export const MAIN_SITE_URL = String(import.meta.env.VITE_MAIN_SITE_URL || 'https://www.quantgems.com')
   .trim()
   .replace(/\/$/, '')
 

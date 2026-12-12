@@ -11,7 +11,7 @@ import {
   fetchUnderlyingSpotClose,
 } from './api'
 import { fetchStockPriceHistory } from './services/api.js'
-import { buildOAuthStartUrl, isStandalonePwa, syncAuthTokenToMainSite } from './lib/oauthStart'
+import { buildOAuthStartUrl, isStandalonePwa, syncAuthTokenToMainSite, MAIN_SITE_URL } from './lib/oauthStart'
 import { useAuth } from './lib/auth'
 import MasterScreener from './components/MasterScreener.vue'
 import WarrantHeatView from './components/WarrantHeatView.vue'
@@ -1278,58 +1278,11 @@ watch(heatMarket, async () => {
   await loadRankings()
 })
 
-function isIphoneDevice() {
-  if (typeof navigator === 'undefined') return false
-  return /iPhone|iPod/.test(String(navigator.userAgent || ''))
-}
-
-function measureSafeAreaTop() {
-  try {
-    const probe = document.createElement('div')
-    probe.style.cssText =
-      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px);'
-    document.documentElement.appendChild(probe)
-    const px = Number.parseFloat(window.getComputedStyle(probe).paddingTop) || 0
-    probe.remove()
-    return px
-  } catch {
-    return 0
-  }
-}
-
-function applyIphoneTopbarSafeArea() {
-  const html = document.documentElement
-  const standalone = isStandalonePwa()
-  const iphone = isIphoneDevice()
-  try {
-    html.classList.toggle('qg-standalone', standalone)
-    html.classList.toggle('qg-ios-pwa', iphone && standalone)
-  } catch {}
-  const topbar = document.querySelector('.topbar')
-  if (!topbar) return
-  const safeTop = measureSafeAreaTop()
-  /* iPhone PWA：動態島機型 env() 常為 0，商標會被頂部狀態列蓋住 */
-  const pad = iphone && standalone ? Math.max(safeTop, 64) : Math.max(safeTop, iphone ? 12 : 0)
-  topbar.style.setProperty('padding-top', `calc(0.65rem + ${pad}px)`)
-  const height = Math.round(topbar.getBoundingClientRect().height || 0)
-  if (height > 0) {
-    html.style.setProperty('--qg-warrant-sticky-nav-top', `${height}px`)
-  }
-}
-
-let topbarSafeAreaCleanup = () => {}
-
 onMounted(async () => {
-  applyIphoneTopbarSafeArea()
-  await nextTick()
-  applyIphoneTopbarSafeArea()
-  const onSafeAreaSync = () => applyIphoneTopbarSafeArea()
-  window.addEventListener('resize', onSafeAreaSync)
-  window.addEventListener('orientationchange', onSafeAreaSync)
-  topbarSafeAreaCleanup = () => {
-    window.removeEventListener('resize', onSafeAreaSync)
-    window.removeEventListener('orientationchange', onSafeAreaSync)
-  }
+  try {
+    const standalone = isStandalonePwa()
+    document.documentElement.classList.toggle('qg-standalone', standalone)
+  } catch {}
 
   authNameHidden.value = readAuthNameHidden()
   const oauth = consumeOAuthCallbackFromUrl()
@@ -1354,7 +1307,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopCarouselTimer()
-  topbarSafeAreaCleanup()
 })
 </script>
 
@@ -1369,6 +1321,10 @@ onUnmounted(() => {
         </span>
       </div>
       <div class="auth-box">
+        <a class="btn-home-site" :href="MAIN_SITE_URL" rel="noopener noreferrer">
+          <span class="btn-home-site__full">返回主站</span>
+          <span class="btn-home-site__short">主站</span>
+        </a>
         <template v-if="isAuthenticated">
           <button
             v-if="authNameHidden"
@@ -1997,7 +1953,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 0.75rem;
   margin: 0 -1rem 0.95rem;
-  padding: calc(0.65rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 0.65rem max(1rem, env(safe-area-inset-left, 0px));
+  padding: 0.65rem 1rem;
   min-width: 0;
   position: sticky;
   top: 0;
@@ -2006,10 +1962,27 @@ onUnmounted(() => {
   border-bottom: 1px solid rgba(212, 175, 110, 0.16);
   backdrop-filter: blur(16px);
 }
+:global(html.qg-standalone) .topbar {
+  padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .topbar {
+    padding-top: calc(0.65rem + env(safe-area-inset-top, 0px));
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+}
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 480px) {
-    :global(html.qg-standalone) .topbar,
-    :global(html.qg-ios-pwa) .topbar {
+    :global(html.qg-standalone) .topbar {
+      padding-top: calc(0.65rem + max(env(safe-area-inset-top, 0px), 59px));
+    }
+  }
+  @media (display-mode: standalone) and (max-width: 480px),
+    (display-mode: fullscreen) and (max-width: 480px) {
+    .topbar {
       padding-top: calc(0.65rem + max(env(safe-area-inset-top, 0px), 59px));
     }
   }
@@ -2058,7 +2031,7 @@ onUnmounted(() => {
   margin: -0.35rem -1rem 1rem;
   padding: 0 1rem;
   position: sticky;
-  top: var(--qg-warrant-sticky-nav-top, calc(52px + env(safe-area-inset-top, 0px)));
+  top: 52px;
   z-index: 45;
   background: linear-gradient(180deg, rgba(8, 12, 24, 0.94) 0%, rgba(6, 12, 22, 0.88) 100%);
   border-bottom: 1px solid rgba(212, 175, 110, 0.14);
@@ -2133,6 +2106,30 @@ onUnmounted(() => {
   gap: 0.5rem;
   min-width: 0;
   flex: 1;
+}
+.btn-home-site {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 201, 138, 0.45);
+  background: rgba(212, 175, 110, 0.08);
+  color: #e8c98a;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-home-site:hover {
+  border-color: rgba(232, 201, 138, 0.85);
+  color: #f7edd4;
+  background: rgba(212, 175, 110, 0.16);
+}
+.btn-home-site__short {
+  display: none;
 }
 .auth-user {
   display: inline-flex;
@@ -3457,6 +3454,17 @@ onUnmounted(() => {
   .auth-box {
     gap: 0.35rem;
   }
+  .btn-home-site {
+    padding: 0.34rem 0.58rem;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+  }
+  .btn-home-site__full {
+    display: none;
+  }
+  .btn-home-site__short {
+    display: inline;
+  }
   .auth-user {
     max-width: 6.5rem;
   }
@@ -3468,7 +3476,7 @@ onUnmounted(() => {
     font-size: 0.78rem;
   }
   .engine-nav {
-    top: var(--qg-warrant-sticky-nav-top, calc(48px + env(safe-area-inset-top, 0px)));
+    top: 48px;
     margin-bottom: 0.75rem;
   }
   .engine-nav .nav-item {
