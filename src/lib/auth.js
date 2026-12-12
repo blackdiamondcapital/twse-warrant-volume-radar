@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { readAuthCookie, syncAuthCookie } from './authCookie'
 
 /** Same storage keys as www.quantgems.com */
 const TOKEN_KEY = 'quantgem_auth_token'
@@ -29,7 +30,22 @@ function readStoredUser() {
   }
 }
 
-const token = ref(localStorage.getItem(TOKEN_KEY) || null)
+function initialToken() {
+  try {
+    const fromLs = localStorage.getItem(TOKEN_KEY)
+    if (fromLs) return fromLs
+  } catch {}
+  const fromCookie = readAuthCookie()
+  if (fromCookie) {
+    try {
+      localStorage.setItem(TOKEN_KEY, fromCookie)
+    } catch {}
+    return fromCookie
+  }
+  return null
+}
+
+const token = ref(initialToken())
 const user = ref(token.value ? readStoredUser() : null)
 const loading = ref(false)
 const error = ref(null)
@@ -39,6 +55,8 @@ if (!token.value) {
     user.value = null
     localStorage.removeItem(USER_KEY)
   } catch {}
+} else {
+  syncAuthCookie(token.value)
 }
 
 const isAuthenticated = computed(() => !!token.value)
@@ -64,8 +82,13 @@ const isAdmin = computed(() => {
 
 function setToken(newToken) {
   token.value = newToken || null
-  if (newToken) localStorage.setItem(TOKEN_KEY, newToken)
-  else localStorage.removeItem(TOKEN_KEY)
+  if (newToken) {
+    localStorage.setItem(TOKEN_KEY, newToken)
+    syncAuthCookie(newToken)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+    syncAuthCookie(null)
+  }
 }
 
 function setUser(newUser) {
