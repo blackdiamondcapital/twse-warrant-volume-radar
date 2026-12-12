@@ -1278,11 +1278,60 @@ watch(heatMarket, async () => {
   await loadRankings()
 })
 
-onMounted(async () => {
+const IOS_PWA_SAFE_TOP_MIN = 64
+const topbarRef = ref(null)
+let topbarSafeAreaCleanup = () => {}
+
+function isIphoneStandalone() {
+  if (typeof window === 'undefined') return false
+  if (!/iPhone|iPod/.test(String(navigator.userAgent || ''))) return false
+  return isStandalonePwa()
+}
+
+function measureSafeAreaTop() {
   try {
-    const standalone = isStandalonePwa()
-    document.documentElement.classList.toggle('qg-standalone', standalone)
+    const probe = document.createElement('div')
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px);'
+    document.documentElement.appendChild(probe)
+    const px = Number.parseFloat(window.getComputedStyle(probe).paddingTop) || 0
+    probe.remove()
+    return px
+  } catch {
+    return 0
+  }
+}
+
+function applyIphonePwaBrandOffset() {
+  const on = isIphoneStandalone()
+  try {
+    document.documentElement.classList.toggle('qg-standalone', isStandalonePwa())
+    document.documentElement.classList.toggle('qg-ios-pwa', on)
   } catch {}
+  const el = topbarRef.value
+  if (!el) return
+  if (!on) {
+    el.style.removeProperty('padding-top')
+  } else {
+    const px = Math.max(measureSafeAreaTop(), IOS_PWA_SAFE_TOP_MIN)
+    el.style.setProperty('padding-top', `calc(${px}px + 0.65rem)`, 'important')
+  }
+  const height = Math.round(el.getBoundingClientRect().height || 0)
+  if (height > 0) {
+    document.documentElement.style.setProperty('--qg-warrant-sticky-nav-top', `${height}px`)
+  }
+}
+
+onMounted(async () => {
+  applyIphonePwaBrandOffset()
+  await nextTick()
+  applyIphonePwaBrandOffset()
+  window.addEventListener('resize', applyIphonePwaBrandOffset)
+  window.addEventListener('orientationchange', applyIphonePwaBrandOffset)
+  topbarSafeAreaCleanup = () => {
+    window.removeEventListener('resize', applyIphonePwaBrandOffset)
+    window.removeEventListener('orientationchange', applyIphonePwaBrandOffset)
+  }
 
   authNameHidden.value = readAuthNameHidden()
   const oauth = consumeOAuthCallbackFromUrl()
@@ -1307,13 +1356,14 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopCarouselTimer()
+  topbarSafeAreaCleanup()
 })
 </script>
 
 <template>
   <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
     <PwaInstallPrompt />
-    <div class="topbar">
+    <div ref="topbarRef" class="topbar">
       <div class="home-link" aria-label="QuantGems 權證引擎">
         <span class="home-link-brand">QuantGems®</span>
         <span class="home-link-tag">
@@ -2031,7 +2081,7 @@ onUnmounted(() => {
   margin: -0.35rem -1rem 1rem;
   padding: 0 1rem;
   position: sticky;
-  top: 52px;
+  top: var(--qg-warrant-sticky-nav-top, 52px);
   z-index: 45;
   background: linear-gradient(180deg, rgba(8, 12, 24, 0.94) 0%, rgba(6, 12, 22, 0.88) 100%);
   border-bottom: 1px solid rgba(212, 175, 110, 0.14);
@@ -3476,7 +3526,7 @@ onUnmounted(() => {
     font-size: 0.78rem;
   }
   .engine-nav {
-    top: 48px;
+    top: var(--qg-warrant-sticky-nav-top, 48px);
     margin-bottom: 0.75rem;
   }
   .engine-nav .nav-item {

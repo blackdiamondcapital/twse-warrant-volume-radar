@@ -5,7 +5,24 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="192x192" href="/pwa-icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="/pwa-icon-512.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=overlays-content" />
+    <script>
+      (function () {
+        try {
+          var standalone = !!(
+            window.navigator.standalone ||
+            (window.matchMedia && (
+              window.matchMedia('(display-mode: standalone)').matches ||
+              window.matchMedia('(display-mode: fullscreen)').matches
+            ))
+          )
+          if (standalone) document.documentElement.classList.add('qg-standalone')
+          if (standalone && /iPhone|iPod/.test(navigator.userAgent || '')) {
+            document.documentElement.classList.add('qg-ios-pwa')
+          }
+        } catch (e) {}
+      })()
+    </script>
     <meta name="theme-color" content="#06121e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
