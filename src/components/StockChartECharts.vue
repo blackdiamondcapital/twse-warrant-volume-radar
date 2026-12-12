@@ -10815,35 +10815,34 @@ function renderChart() {
         {
           id: 'series-hmaind-up',
           name: `多空趨勢線(${hmaIndParams.value.period})`,
-          type: 'scatter',
+          type: 'line',
           xAxisIndex: idxHMAInd,
           yAxisIndex: idxHMAInd,
           data: hmaIndData.up,
+          smooth: true,
           clip: true,
-          symbol: 'circle',
-          symbolSize: ((typeof window !== 'undefined' && window.innerWidth <= 768)
-            ? (isIndex ? 7 : 8)
-            : (isIndex ? 5 : 6)),
-          itemStyle: {
-            color: hmaIndParams.value.upColor
+          showSymbol: false,
+          lineStyle: {
+            width: (typeof window !== 'undefined' && window.innerWidth <= 768) ? 1.15 : 1.25,
+            color: hmaIndParams.value.upColor,
+            type: 'solid',
           },
-          emphasis: { disabled: true },
           z: 3
         },
         {
           id: 'series-hmaind-down',
           name: `多空趨勢線(${hmaIndParams.value.period})`,
-          type: 'scatter',
+          type: 'line',
           xAxisIndex: idxHMAInd,
           yAxisIndex: idxHMAInd,
           data: hmaIndData.flatDown,
+          smooth: true,
           clip: true,
-          symbol: 'circle',
-          symbolSize: ((typeof window !== 'undefined' && window.innerWidth <= 768)
-            ? (isIndex ? 7 : 8)
-            : (isIndex ? 5 : 6)),
-          itemStyle: {
-            color: hmaIndParams.value.downColor
+          showSymbol: false,
+          lineStyle: {
+            width: (typeof window !== 'undefined' && window.innerWidth <= 768) ? 1.15 : 1.25,
+            color: hmaIndParams.value.downColor,
+            type: 'solid',
           },
           markLine: hmaIndParams.value.zeroVisible ? {
             symbol: 'none',
@@ -10852,7 +10851,6 @@ function renderChart() {
             label: { show: false },
             data: [{ yAxis: 0 }]
           } : undefined,
-          emphasis: { disabled: true },
           z: 3
         }
       ] : []),
