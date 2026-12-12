@@ -20415,15 +20415,86 @@ onUnmounted(() => {
   }
 }
 
-/* 權證引擎全螢幕工具列：結構比照主站（同一張卡：週期列 → 圖示列 → 返回／收合） */
-.stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar {
+/* 權證引擎全螢幕工具列：三列同高、對齊，避免日線／報價／圖示各長各的 */
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
+  gap: 8px !important;
+  padding: 8px !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row--warrant,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-main--warrant,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-tools {
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 0 !important;
+  border: none !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-period-label,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .visible-count-stepper,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-latest-quote-bar,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mode-btn,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-mode-icon-dropdown__trigger,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .action-icon-btn {
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 12px !important;
+  box-sizing: border-box;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-period-label {
+  padding: 0 12px !important;
+  font-size: 0.78rem !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .visible-count-stepper {
+  height: 38px !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .stepper-btn,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .stepper-value {
+  height: 36px !important;
+  line-height: 36px !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-latest-quote-bar {
   flex: 1 1 auto;
   justify-content: flex-end;
+  align-items: center !important;
   min-width: 0;
   overflow: hidden;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  background: transparent !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
 }
-.stock-chart.stock-chart--warrant.is-fullscreen .warrant-latest-quote-bar__date {
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .warrant-latest-quote-bar__date {
   display: none;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-toolbar-secondary {
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  order: 2;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-mode-toggle,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions-buttons {
+  gap: 6px !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-mode-icon-dropdown__caret {
+  display: none;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mode-btn,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-mode-icon-dropdown__trigger,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .action-icon-btn {
+  width: 38px !important;
+  min-width: 38px !important;
+  padding: 0 !important;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls > .mobile-fs-toolbar-nav-row {
+  margin-top: 0;
+  gap: 6px;
+}
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn,
+.stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand {
+  min-height: 38px !important;
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
 }
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box,
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box--mobile-panel,
