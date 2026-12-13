@@ -310,7 +310,6 @@ const heatCarouselBarVisible = computed(
 const screenerCarouselBarVisible = computed(
   () =>
     engineView.value === 'screener'
-    && !showMasterResults.value
     && carouselSource.value === 'screener'
     && masterCarouselEnabled.value,
 )
@@ -586,7 +585,7 @@ async function loadMaster() {
     if (loadRequestId === masterLoadRequestId) {
       loadingMaster.value = false
       if (engineView.value === 'screener') {
-        if (!showMasterResults.value && masterRows.value.length > 1) {
+        if (masterRows.value.length > 1) {
           applyCarouselList(masterRows.value, selected.value, 'screener')
         } else {
           clearScreenerCarousel()
@@ -1087,7 +1086,7 @@ function backToSearch() {
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
-  if (!showMasterResults.value && masterRows.value.length > 1) {
+  if (masterRows.value.length > 1) {
     applyCarouselList(masterRows.value, row, 'screener')
   } else {
     clearScreenerCarousel()
@@ -1900,33 +1899,6 @@ onUnmounted(() => {
         @start-carousel="onScreenerStartCarousel"
       />
     </div>
-    <div v-if="screenerCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
-      <div class="carousel-bar-main">
-        <span class="carousel-indicator">
-          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
-        </span>
-        <p v-if="carouselCurrentRow" class="carousel-current">
-          <span class="mono">{{ carouselLabelCode }}</span>
-          {{ carouselLabelName }}
-        </p>
-      </div>
-      <div class="carousel-btns">
-        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
-        <button
-          type="button"
-          class="carousel-btn carousel-btn--play"
-          :class="{ active: carouselPlaying }"
-          @click="onCarouselToggle"
-        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
-        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
-        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
-          全螢幕圖
-        </button>
-        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
-          開始輪播
-        </button>
-      </div>
-    </div>
     </template>
 
     <template v-else-if="engineView === 'screener'">
@@ -1956,6 +1928,16 @@ onUnmounted(() => {
               @click="onExportMaster"
             >
               {{ exportingMaster ? '匯出中…' : 'Excel' }}
+            </button>
+            <button
+              type="button"
+              class="results-export-btn results-carousel-btn"
+              :disabled="loadingMaster || masterRows.length < 2"
+              title="以目前搜尋結果開啟全螢幕技術分析輪播"
+              @click="onScreenerStartCarousel(masterRows)"
+            >
+              <i class="fas fa-play" aria-hidden="true"></i>
+              輪播
             </button>
           </div>
           <div class="results-toolbar-row results-toolbar-row--search">
@@ -2016,6 +1998,34 @@ onUnmounted(() => {
         />
       </section>
     </template>
+
+    <div v-if="screenerCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
+      <div class="carousel-bar-main">
+        <span class="carousel-indicator">
+          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
+        </span>
+        <p v-if="carouselCurrentRow" class="carousel-current">
+          <span class="mono">{{ carouselLabelCode }}</span>
+          {{ carouselLabelName }}
+        </p>
+      </div>
+      <div class="carousel-btns">
+        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--play"
+          :class="{ active: carouselPlaying }"
+          @click="onCarouselToggle"
+        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
+        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
+        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
+          全螢幕圖
+        </button>
+        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
+          開始輪播
+        </button>
+      </div>
+    </div>
 
     <WarrantWatchlist
       v-if="engineView === 'watchlist'"
@@ -3404,6 +3414,13 @@ onUnmounted(() => {
   cursor: pointer;
   white-space: nowrap;
 }
+.results-carousel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-color: rgba(232, 201, 138, 0.75);
+}
+.results-carousel-btn i { color: #e8c98a; font-size: 0.68rem; }
 .results-export-btn--ready {
   border-color: rgba(232, 201, 138, 0.75);
 }
