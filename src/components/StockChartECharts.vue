@@ -8309,7 +8309,16 @@ function renderChart() {
   const hasSubplot = subCount > 0
   // Any sub-chart: squeeze into real canvas H; do not inflate --chart-container-* (avoids clipping past viewport)
   const squeezeManySubs = hasSubplot
-  const bottomPadding = hasSubplot ? Math.min(64, 12 + subCount * 12) : 8
+  let carouselDockReservePx = 0
+  try {
+    if (isFullscreen.value && showFullscreenCarouselControls.value) {
+      const mobileFs = typeof window !== 'undefined'
+        && window.matchMedia
+        && window.matchMedia('(max-width: 768px)').matches
+      carouselDockReservePx = mobileFs ? 80 : 64
+    }
+  } catch (_) {}
+  const bottomPadding = (hasSubplot ? Math.min(64, 12 + subCount * 12) : 8) + carouselDockReservePx
 
   const minMainPx = mtCompact ? 150 : 220
   const macdMinSubPx = containerWidth >= 1800 ? 190 : (containerWidth >= 1500 ? 170 : (containerWidth >= 1280 ? 145 : 115))
