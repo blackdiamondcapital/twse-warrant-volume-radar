@@ -263,3 +263,8 @@ table.data tbody tr:hover,
 table.data tbody tr.selected {
   background: rgba(212, 175, 110, 0.08);
 }
+
+html.qg-paywall-lock,
+html.qg-paywall-lock body {
+  overflow: hidden;
+}

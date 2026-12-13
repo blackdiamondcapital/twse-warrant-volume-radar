@@ -25,7 +25,7 @@ import { loadOneClickParams, saveOneClickParams, ONE_CLICK_DEFAULTS } from './ut
 import { filterRowsForOneClick } from './utils/oneClickWarrantMetrics.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
-import { getCarouselLimitForUser } from './utils/planAccess.js'
+import { canUseProChartFeatures, getCarouselLimitForUser } from './utils/planAccess.js'
 import { applyViewPageSeo, isWarrantSubpath, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
 
 const {
@@ -254,6 +254,39 @@ const exportingHeat = ref(false)
 /** 站內選單：heat／search／screener 皆為權證引擎功能 */
 const isMountedUnderMainSite = isWarrantSubpath()
 const homeSiteHref = isMountedUnderMainSite ? '/' : MAIN_SITE_URL
+const pricingHref = isMountedUnderMainSite ? '/pricing' : `${MAIN_SITE_URL}/pricing`
+
+/** 權證引擎為付費功能：Pro 試用／Pro／Prime／Admin 才能使用，其餘一律顯示訂閱視窗 */
+const authChecked = ref(false)
+const paywallChecking = ref(false)
+const hasWarrantAccess = computed(() => canUseProChartFeatures(user.value))
+const paywallOpen = computed(() => authChecked.value && !hasWarrantAccess.value)
+
+function goToPricing() {
+  window.location.assign(pricingHref)
+}
+
+async function refreshPaywallPlan() {
+  if (!isAuthenticated.value || paywallChecking.value) return
+  paywallChecking.value = true
+  try {
+    await fetchCurrentUser()
+  } finally {
+    paywallChecking.value = false
+  }
+}
+
+function onPaywallVisibilityChange() {
+  if (document.visibilityState === 'visible' && paywallOpen.value) void refreshPaywallPlan()
+}
+
+watch(paywallOpen, (open) => {
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('qg-paywall-lock', open)
+  if (open) {
+    carouselPlaying.value = false
+    stopCarouselTimer()
+  }
+})
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
 const ENGINE_VIEWS = ['heat', 'search', 'screener']
 const PAGE_H1 = {
@@ -1356,9 +1389,11 @@ onMounted(async () => {
     if (isStandalonePwa()) syncAuthTokenToMainSite(oauth.token)
     const me = await fetchCurrentUser()
     authStatus.value = me.success ? `已用 Google 登入（${planLabel.value}）` : (me.error || '登入狀態同步失敗')
-  } else if (isAuthenticated.value && !user.value) {
+  } else if (isAuthenticated.value) {
     await fetchCurrentUser()
   }
+  authChecked.value = true
+  document.addEventListener('visibilitychange', onPaywallVisibilityChange)
 
   await Promise.all([loadStats(), loadDates()])
   await loadRankings()
@@ -1369,13 +1404,19 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onPaywallVisibilityChange)
+  document.documentElement.classList.remove('qg-paywall-lock')
   stopCarouselTimer()
   topbarSafeAreaCleanup()
 })
 </script>
 
 <template>
-  <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
+  <div
+    class="app"
+    :class="{ 'app--results': engineView === 'screener' && showMasterResults }"
+    :inert="paywallOpen || undefined"
+  >
     <PwaInstallPrompt v-if="!isMountedUnderMainSite" />
     <div ref="topbarRef" class="topbar">
       <div class="topbar-start">
@@ -1988,9 +2029,154 @@ onUnmounted(() => {
       />
     </div>
   </div>
+
+  <Teleport to="body">
+    <div v-if="paywallOpen" class="paywall" role="dialog" aria-modal="true" aria-labelledby="paywall-title">
+      <div class="paywall__panel">
+        <div class="paywall__icon" aria-hidden="true"><i class="fas fa-crown"></i></div>
+        <h2 id="paywall-title" class="paywall__title">訂閱 Pro 解鎖權證引擎</h2>
+        <p class="paywall__lead">權證引擎是 QuantGems® Pro 會員功能，訂閱後即可使用全部功能。</p>
+        <ul class="paywall__list">
+          <li><i class="fas fa-fire" aria-hidden="true"></i>認購／認售當日成交熱度</li>
+          <li><i class="fas fa-search" aria-hidden="true"></i>全市場權證搜尋與一鍵篩選</li>
+          <li><i class="fas fa-chart-line" aria-hidden="true"></i>全螢幕 K 線、多空線與技術分析輪播</li>
+        </ul>
+        <p v-if="isAuthenticated" class="paywall__account">
+          目前登入：{{ displayName || '會員' }}（{{ planLabel }}）
+        </p>
+        <div class="paywall__actions">
+          <button type="button" class="paywall__btn paywall__btn--primary" @click="goToPricing">
+            查看訂閱方案
+          </button>
+          <button
+            v-if="!isAuthenticated"
+            type="button"
+            class="paywall__btn paywall__btn--ghost"
+            @click="handleGoogleLogin"
+          >
+            已訂閱？Google 登入
+          </button>
+          <button
+            v-else
+            type="button"
+            class="paywall__btn paywall__btn--ghost"
+            :disabled="paywallChecking"
+            @click="refreshPaywallPlan"
+          >
+            {{ paywallChecking ? '確認中…' : '我已訂閱，重新確認' }}
+          </button>
+        </div>
+        <a class="paywall__home" :href="homeSiteHref">返回 QuantGems 主站</a>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
+.paywall {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(4, 8, 16, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.paywall__panel {
+  width: min(440px, 100%);
+  padding: 1.6rem 1.4rem 1.3rem;
+  border-radius: 18px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(22, 28, 44, 0.98), rgba(10, 14, 24, 0.98));
+  border: 1px solid var(--gold-line, rgba(212, 175, 110, 0.28));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.paywall__icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  font-size: 1.4rem;
+  color: var(--gold, #e8c98a);
+  background: rgba(232, 201, 138, 0.12);
+  border: 1px solid rgba(232, 201, 138, 0.32);
+}
+.paywall__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #f7edd4;
+}
+.paywall__lead {
+  margin: 0 0 1rem;
+  color: rgba(247, 237, 212, 0.75);
+  line-height: 1.6;
+}
+.paywall__list {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  list-style: none;
+  text-align: left;
+  border-radius: 12px;
+  background: rgba(232, 201, 138, 0.05);
+  border: 1px solid rgba(232, 201, 138, 0.12);
+}
+.paywall__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  color: #f7edd4;
+}
+.paywall__list i {
+  width: 1.1rem;
+  text-align: center;
+  color: var(--gold, #e8c98a);
+}
+.paywall__account {
+  margin: 0 0 0.8rem;
+  font-size: 0.88rem;
+  color: rgba(247, 237, 212, 0.6);
+}
+.paywall__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.paywall__btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.paywall__btn--primary {
+  border: 0;
+  color: var(--gold-ink, #1a140c);
+  background: linear-gradient(180deg, #f3d9a4, var(--gold-deep, #d4af6e));
+}
+.paywall__btn--ghost {
+  color: var(--gold, #e8c98a);
+  background: transparent;
+  border: 1px solid rgba(232, 201, 138, 0.4);
+}
+.paywall__btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.paywall__home {
+  display: inline-block;
+  margin-top: 0.9rem;
+  font-size: 0.88rem;
+  color: rgba(247, 237, 212, 0.55);
+}
 .app {
   width: min(1280px, calc(100% - 2rem));
   margin: 0 auto;
