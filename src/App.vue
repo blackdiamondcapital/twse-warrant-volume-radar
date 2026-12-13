@@ -361,13 +361,19 @@ function applyCarouselList(list, selectedRow, source = '') {
     next.push(row)
   }
   const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
-  masterCarouselRows.value = next.slice(0, limit)
-  if (source) carouselSource.value = source
   const code = String(selectedRow?.warrant_code || '').trim()
-  const idx = code
-    ? masterCarouselRows.value.findIndex((r) => String(r?.warrant_code || '') === code)
+  const fullIdx = code
+    ? next.findIndex((r) => String(r?.warrant_code || '') === code)
     : -1
-  carouselIndex.value = idx >= 0 ? idx : 0
+  if (fullIdx >= limit) {
+    const rotated = [...next.slice(fullIdx), ...next.slice(0, fullIdx)]
+    masterCarouselRows.value = rotated.slice(0, limit)
+    carouselIndex.value = 0
+  } else {
+    masterCarouselRows.value = next.slice(0, limit)
+    carouselIndex.value = fullIdx >= 0 ? fullIdx : 0
+  }
+  if (source) carouselSource.value = source
   if (masterCarouselRows.value.length <= 1) {
     stopCarouselTimer()
     carouselPlaying.value = false
