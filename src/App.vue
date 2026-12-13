@@ -1008,6 +1008,12 @@ const daysPresetKey = computed(() => {
   return 'custom'
 })
 
+/** 結果頁搜尋框直接改 filters.q；先回寫到搜尋頁欄位，避免 onSearch 用舊關鍵字蓋回去 */
+function onResultsSearch() {
+  syncSearchBoxesFromQ()
+  return onSearch()
+}
+
 async function onSearch() {
   oneClickActive.value = false
   applySearchBoxesToFilters()
@@ -1109,7 +1115,7 @@ async function setMasterTypeAndSearch(type) {
   filters.type = type
   filters.page = 1
   if (showMasterResults.value) {
-    await onSearch()
+    await onResultsSearch()
   } else if (engineView.value === 'screener') {
     await loadMaster()
   }
@@ -1945,9 +1951,9 @@ onUnmounted(() => {
               v-model="filters.q"
               class="results-search-input"
               placeholder="2330、5274、703349、金像電"
-              @keyup.enter="onSearch"
+              @keyup.enter="onResultsSearch"
             />
-            <button type="button" class="primary results-search-btn" :disabled="loadingMaster" @click="onSearch">
+            <button type="button" class="primary results-search-btn" :disabled="loadingMaster" @click="onResultsSearch">
               {{ loadingMaster ? '…' : '搜尋' }}
             </button>
             <div class="results-type-chips ranking-type-toggle">
