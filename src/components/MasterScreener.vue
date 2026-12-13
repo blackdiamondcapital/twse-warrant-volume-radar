@@ -22,7 +22,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
-  'select', 'page', 'toggle', 'export', 'update:exportIncludeIndex', 'sort', 'toggle-star',
+  'select', 'page', 'toggle', 'export', 'update:exportIncludeIndex', 'sort', 'toggle-star', 'start-carousel',
 ])
 
 const starredSet = computed(() => new Set(
@@ -199,16 +199,28 @@ function changeToneClass(n) {
         <h2>權證總覽</h2>
       </div>
       <strong class="ov-count">{{ countLabel }}</strong>
-      <button
-        type="button"
-        class="ov-excel"
-        :disabled="exporting || loading || !canExportExcel"
-        :title="exportBtnTitle"
-        @click="emit('export')"
-      >
-        <i class="fas fa-file-excel" aria-hidden="true"></i>
-        {{ exporting ? '匯出中…' : 'Excel 匯出' }}
-      </button>
+      <div class="ov-head__actions">
+        <button
+          type="button"
+          class="ov-carousel-start"
+          :disabled="loading || rows.length < 2"
+          title="以目前列表開啟全螢幕技術分析輪播"
+          @click="emit('start-carousel', rows)"
+        >
+          <i class="fas fa-play" aria-hidden="true"></i>
+          開始輪播
+        </button>
+        <button
+          type="button"
+          class="ov-excel"
+          :disabled="exporting || loading || !canExportExcel"
+          :title="exportBtnTitle"
+          @click="emit('export')"
+        >
+          <i class="fas fa-file-excel" aria-hidden="true"></i>
+          {{ exporting ? '匯出中…' : 'Excel 匯出' }}
+        </button>
+      </div>
     </div>
 
     <div v-if="compactOverview" class="ov-export-scope">
@@ -377,6 +389,13 @@ function changeToneClass(n) {
   font-size: 1rem;
   font-weight: 650;
 }
+.ov-head__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.ov-carousel-start,
 .ov-excel {
   display: inline-flex;
   align-items: center;
@@ -388,8 +407,16 @@ function changeToneClass(n) {
   background: linear-gradient(180deg, rgba(18, 27, 44, 0.95), rgba(8, 12, 22, 0.9));
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
 }
+.ov-carousel-start {
+  border-color: rgba(232, 201, 138, 0.55);
+  background: linear-gradient(180deg, rgba(232, 201, 138, 0.22), rgba(18, 27, 44, 0.95));
+  color: #f7edd4;
+}
+.ov-carousel-start i { color: #e8c98a; font-size: 0.78rem; }
 .ov-excel i { color: #3cb371; }
+.ov-carousel-start:disabled,
 .ov-excel:disabled { opacity: 0.5; cursor: not-allowed; }
 .ov-export-scope {
   display: flex;
@@ -632,6 +659,12 @@ function changeToneClass(n) {
     align-items: stretch;
   }
   .ov-count { margin-left: 0; }
+  .ov-head__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ov-carousel-start,
   .ov-excel { justify-content: center; }
   .master-table {
     width: 1080px;

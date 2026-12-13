@@ -303,7 +303,10 @@ let carouselTimer = null
 
 const masterCarouselEnabled = computed(() => masterCarouselRows.value.length > 1)
 const heatCarouselBarVisible = computed(
-  () => engineView.value === 'heat' && masterCarouselEnabled.value,
+  () => engineView.value === 'heat' && carouselSource.value === 'heat' && masterCarouselEnabled.value,
+)
+const screenerCarouselBarVisible = computed(
+  () => engineView.value === 'screener' && carouselSource.value === 'screener' && masterCarouselEnabled.value,
 )
 
 const carouselCurrentRow = computed(() =>
@@ -385,6 +388,13 @@ function onHeatListChange(list) {
 function onHeatStartCarousel(list) {
   if (!Array.isArray(list) || list.length < 2) return
   applyCarouselList(list, list[0], 'heat')
+  return startMasterCarousel()
+}
+
+function onScreenerStartCarousel(list) {
+  const rows = Array.isArray(list) && list.length ? list : masterRows.value
+  if (!rows || rows.length < 2) return
+  applyCarouselList(rows, rows[0], 'screener')
   return startMasterCarousel()
 }
 
@@ -563,9 +573,12 @@ async function loadMaster() {
   } finally {
     if (loadRequestId === masterLoadRequestId) {
       loadingMaster.value = false
-      // 權證總覽／搜尋結果不使用輪播（輪播保留給熱度／自選／排行）
-      if (carouselSource.value === 'screener' || engineView.value === 'screener') {
-        clearScreenerCarousel()
+      if (engineView.value === 'screener') {
+        if (masterRows.value.length > 1) {
+          applyCarouselList(masterRows.value, selected.value, 'screener')
+        } else {
+          clearScreenerCarousel()
+        }
       }
     }
   }
@@ -1058,7 +1071,11 @@ function backToSearch() {
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
-  clearScreenerCarousel()
+  if (masterRows.value.length > 1) {
+    applyCarouselList(masterRows.value, row, 'screener')
+  } else {
+    clearScreenerCarousel()
+  }
   await selectWarrant(row)
 }
 
@@ -1860,7 +1877,35 @@ onUnmounted(() => {
         @export="onExportMaster"
         @update:export-include-index="onOverviewIncludeIndex"
         @toggle-star="onToggleWatchlist"
+        @start-carousel="onScreenerStartCarousel"
       />
+    </div>
+    <div v-if="screenerCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
+      <div class="carousel-bar-main">
+        <span class="carousel-indicator">
+          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
+        </span>
+        <p v-if="carouselCurrentRow" class="carousel-current">
+          <span class="mono">{{ carouselLabelCode }}</span>
+          {{ carouselLabelName }}
+        </p>
+      </div>
+      <div class="carousel-btns">
+        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--play"
+          :class="{ active: carouselPlaying }"
+          @click="onCarouselToggle"
+        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
+        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
+        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
+          全螢幕圖
+        </button>
+        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
+          開始輪播
+        </button>
+      </div>
     </div>
     </template>
 
@@ -1979,7 +2024,7 @@ onUnmounted(() => {
         :warrant-info="detail"
         period="1D"
         :fullscreen-search-enabled="false"
-        :carousel-enabled="masterCarouselEnabled && engineView !== 'screener'"
+        :carousel-enabled="masterCarouselEnabled"
         :carousel-index="carouselIndex"
         :carousel-length="masterCarouselRows.length"
         :carousel-playing="carouselPlaying"
