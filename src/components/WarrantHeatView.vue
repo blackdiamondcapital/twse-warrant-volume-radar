@@ -17,10 +17,9 @@ import {
 
 const props = defineProps({
   selectedCode: { type: String, default: '' },
-  starredCodes: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['select', 'toggle-star', 'status', 'start-carousel', 'list-change'])
+const emit = defineEmits(['select', 'status', 'start-carousel', 'list-change'])
 
 const board = ref('warrant')
 const dates = ref([])
@@ -58,10 +57,6 @@ const METRIC_OPTIONS = [
   { value: 'turnover', label: '成交金額' },
   { value: 'volume', label: '成交張數' },
 ]
-
-const starredSet = computed(() => new Set(
-  (props.starredCodes || []).map((c) => String(c || '').toUpperCase()),
-))
 
 const metricLabel = computed(() => (metric.value === 'volume' ? '成交張數' : '成交金額'))
 
@@ -209,10 +204,6 @@ async function loadUnderlyingRankings() {
 async function loadBoardData() {
   if (board.value === 'underlying') await loadUnderlyingRankings()
   else await loadWarrantRankings()
-}
-
-function isStarred(row) {
-  return starredSet.value.has(String(row?.warrant_code || '').toUpperCase())
 }
 
 function fmtTurnover(n) {
@@ -482,7 +473,6 @@ onUnmounted(() => {
           :class="{ 'is-selected': isRowSelected(row) }"
           @click="onSelectWarrant(row)"
         >
-          <span class="heat-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="heat-row__rank">{{ row._displayRank }}</span>
           <span class="heat-row__main">
             <span class="heat-row__code-line">
@@ -595,10 +585,6 @@ onUnmounted(() => {
                   <span class="heat-row__name">{{ child.warrant_name || '—' }}</span>
                 </span>
                 <span class="heat-under__child-metric mono">{{ fmtWarrantMetric(child) }}</span>
-                <span
-                  class="heat-under__child-star"
-                  @click.stop="emit('toggle-star', child)"
-                >{{ isStarred(child) ? '★' : '☆' }}</span>
               </button>
             </template>
           </div>
@@ -774,9 +760,9 @@ onUnmounted(() => {
 .heat-table { min-width: 0; }
 .heat-table__head {
   display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr) 8.2rem;
-  gap: 0.6rem;
-  padding: 0.55rem 0.2rem 0.7rem 2.15rem;
+  grid-template-columns: 3.4rem minmax(0, 1fr) 8.2rem;
+  gap: 0.45rem;
+  padding: 0.55rem 0.2rem 0.7rem;
   color: rgba(247, 237, 212, 0.62);
   font-size: 0.88rem;
   white-space: nowrap;
@@ -789,7 +775,7 @@ onUnmounted(() => {
 .heat-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 1.5rem 3.4rem minmax(0, 1fr) 8.2rem;
+  grid-template-columns: 3.4rem minmax(0, 1fr) 8.2rem;
   align-items: center;
   gap: 0.45rem;
   padding: 0.82rem 0.2rem;
@@ -804,11 +790,6 @@ onUnmounted(() => {
 .heat-row:hover,
 .heat-row.is-selected {
   background: rgba(232, 201, 138, 0.06);
-}
-.heat-row__star {
-  color: rgba(232, 201, 138, 0.55);
-  font-size: 1.12rem;
-  line-height: 1;
 }
 .heat-row__rank {
   color: #f7edd4;
@@ -955,7 +936,7 @@ onUnmounted(() => {
 .heat-under__child-head,
 .heat-under__child {
   display: grid;
-  grid-template-columns: 2.6rem minmax(0, 1fr) 6.4rem 1.4rem;
+  grid-template-columns: 2.6rem minmax(0, 1fr) 6.4rem;
   gap: 0.35rem;
   align-items: center;
 }
@@ -991,10 +972,6 @@ onUnmounted(() => {
 .heat-under__child-metric {
   text-align: right;
   color: rgba(247, 237, 212, 0.7);
-}
-.heat-under__child-star {
-  color: rgba(232, 201, 138, 0.5);
-  text-align: center;
 }
 
 @media (max-width: 900px) {
@@ -1064,7 +1041,7 @@ onUnmounted(() => {
   .heat-under__children { padding-left: 0.35rem; }
   .heat-under__child-head,
   .heat-under__child {
-    grid-template-columns: 2rem minmax(0, 1fr) 5.2rem 1.2rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 5.2rem;
   }
 }
 
@@ -1072,11 +1049,10 @@ onUnmounted(() => {
   .heat-card { padding: 0.9rem 0.8rem 1rem; }
   .heat-filter { grid-template-columns: 2.6rem minmax(0, 1fr); }
   .heat-table__head {
-    grid-template-columns: 3.6rem minmax(0, 1fr) 6.6rem;
-    padding-left: 1.9rem;
+    grid-template-columns: 2.4rem minmax(0, 1fr) 6.4rem;
     font-size: 0.78rem;
   }
-  .heat-row { grid-template-columns: 1.3rem 2.4rem minmax(0, 1fr) 6.4rem; }
+  .heat-row { grid-template-columns: 2.4rem minmax(0, 1fr) 6.4rem; }
   .heat-row__metric { font-size: 0.92rem; }
   .heat-summary {
     flex-direction: column;

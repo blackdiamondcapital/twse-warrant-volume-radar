@@ -11,10 +11,9 @@ import {
 
 const props = defineProps({
   selectedCode: { type: String, default: '' },
-  starredCodes: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['select', 'toggle-star'])
+const emit = defineEmits(['select'])
 
 const dates = ref([])
 const selectedDate = ref('')
@@ -53,10 +52,6 @@ const EXPIRY_OPTIONS = [
   { value: '30', label: '30日內' },
   { value: '90', label: '90日內' },
 ]
-
-const starredSet = computed(() => new Set(
-  (props.starredCodes || []).map((c) => String(c || '').toUpperCase()),
-))
 
 const filteredRows = computed(() => {
   let list = [...rows.value]
@@ -138,10 +133,6 @@ function setDate(d) {
   selectedDate.value = d
   datesOpen.value = false
   loadRanking()
-}
-
-function isStarred(row) {
-  return starredSet.value.has(String(row?.warrant_code || '').toUpperCase())
 }
 
 function fmtSignedPct(n) {
@@ -288,7 +279,6 @@ onMounted(async () => {
           :class="{ 'is-selected': selectedCode === row.warrant_code }"
           @click="emit('select', row, filteredRows)"
         >
-          <span class="ret-row__star" @click.stop="emit('toggle-star', row)">{{ isStarred(row) ? '★' : '☆' }}</span>
           <span class="ret-row__rank" :class="`is-rank-${row._displayRank}`">
             <span v-if="row._displayRank <= 3" class="ret-medal" aria-hidden="true">
               <i class="fas fa-crown"></i>
@@ -489,7 +479,7 @@ onMounted(async () => {
 .ret-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 1.6rem 4.4rem minmax(0, 1fr) 7.6rem;
+  grid-template-columns: 6.6rem minmax(0, 1fr) 7.6rem;
   align-items: center;
   gap: 0.55rem;
   padding: 0.78rem 0.95rem;
@@ -503,11 +493,6 @@ onMounted(async () => {
 .ret-row:hover,
 .ret-row.is-selected {
   background: rgba(232, 201, 138, 0.07);
-}
-.ret-row__star {
-  color: rgba(232, 201, 138, 0.55);
-  font-size: 1.35rem;
-  line-height: 1;
 }
 .ret-row__rank {
   display: inline-flex;
@@ -576,10 +561,9 @@ onMounted(async () => {
   .ret-toolbar__row { align-items: flex-start; }
   .ret-table__head,
   .ret-row {
-    grid-template-columns: 1.2rem 3.2rem minmax(0, 1fr) 5.8rem;
+    grid-template-columns: 4.4rem minmax(0, 1fr) 5.8rem;
     padding-inline: 0.7rem;
   }
-  .ret-table__head { grid-template-columns: 4.4rem minmax(0, 1fr) 5.8rem; }
   .ret-row__rank { font-size: 1.15rem; }
   .ret-row__pct { font-size: 1.05rem; }
   .ret-row__name { white-space: normal; }

@@ -10,7 +10,6 @@ export const VIEW_PATH = {
   heat: '/',
   search: '/search',
   screener: '/screener',
-  watchlist: '/watchlist',
   ranking: '/ranking',
 }
 
@@ -30,14 +29,8 @@ const VIEW_SEO = {
   screener: {
     title: '權證總覽',
     description:
-      '瀏覽全市場未到期台股權證，可篩認購／認售、依收盤、漲跌幅、成交量與剩餘天數排序，並加入自選。僅供研究參考。',
+      '瀏覽全市場未到期台股權證，可篩認購／認售、依收盤、漲跌幅、成交量與剩餘天數排序。僅供研究參考。',
     keywords: '權證總覽,權證列表,未到期權證,認購認售,權證漲跌幅,QuantGems',
-  },
-  watchlist: {
-    title: '權證自選',
-    description:
-      '把關注的台股權證加入自選，集中查看收盤、漲跌與到期日，搭配技術分析圖表追蹤走勢。僅供研究參考。',
-    keywords: '權證自選股,權證追蹤,認購權證,認售權證,QuantGems 權證引擎',
   },
   ranking: {
     title: '權證排行',
@@ -76,7 +69,6 @@ export function viewFromPathname(pathname = '') {
   else if (path.startsWith('/warrant/')) path = path.slice('/warrant'.length) || '/'
   if (path === '/search') return 'search'
   if (path === '/screener') return 'screener'
-  if (path === '/watchlist') return 'watchlist'
   if (path === '/ranking') return 'ranking'
   return 'heat'
 }

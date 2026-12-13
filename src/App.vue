@@ -15,7 +15,6 @@ import { buildOAuthStartUrl, isStandalonePwa, syncAuthTokenToMainSite, MAIN_SITE
 import { useAuth } from './lib/auth'
 import MasterScreener from './components/MasterScreener.vue'
 import WarrantHeatView from './components/WarrantHeatView.vue'
-import WarrantWatchlist from './components/WarrantWatchlist.vue'
 import WarrantReturnRanking from './components/WarrantReturnRanking.vue'
 import StockChartECharts from './components/StockChartECharts.vue'
 import PwaInstallPrompt from './components/PwaInstallPrompt.vue'
@@ -27,8 +26,7 @@ import { loadOneClickParams, saveOneClickParams, ONE_CLICK_DEFAULTS } from './ut
 import { filterRowsForOneClick } from './utils/oneClickWarrantMetrics.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
-import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
-import { readWarrantWatchlist, toggleWarrantWatchlist } from './utils/warrantWatchlist.js'
+import { getCarouselLimitForUser } from './utils/planAccess.js'
 import { applyViewPageSeo, isWarrantSubpath, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
 
 const {
@@ -254,32 +252,25 @@ const DAYS_PRESETS = [
   { key: 'custom', label: '自訂天數', max: 'custom' },
 ]
 const exportingHeat = ref(false)
-/** 站內選單：heat／search／screener／watchlist／ranking 皆為權證引擎功能 */
+/** 站內選單：heat／search／screener／ranking 皆為權證引擎功能 */
 const isMountedUnderMainSite = isWarrantSubpath()
 const homeSiteHref = isMountedUnderMainSite ? '/' : MAIN_SITE_URL
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
-const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking', 'watchlist']
+const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking']
 const PAGE_H1 = {
   heat: '台股權證篩選與當日成交熱度',
   search: '權證搜尋',
   screener: '台股權證總覽：Excel 匯出',
-  watchlist: '權證自選股',
   ranking: '權證報酬排行',
 }
 const PAGE_LEDE = {
   heat: '查詢台股認購／認售成交熱度，對照上市上櫃排行，找出當日市場焦點權證。',
   search: '依標的、履約價、剩餘天數與成交條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
   screener: '匯出未到期台股權證主檔（可選個股或含指數類）。',
-  watchlist: '集中追蹤關注的認購／認售，搭配技術分析圖表查看收盤與到期日。',
   ranking: '比較台股權證期間報酬，快速找出相對強弱的認購／認售標的。',
 }
 const pageH1 = computed(() => PAGE_H1[engineView.value] || PAGE_H1.heat)
 const pageLede = computed(() => PAGE_LEDE[engineView.value] || PAGE_LEDE.heat)
-const watchlistTick = ref(0)
-const watchlistCodes = computed(() => {
-  watchlistTick.value
-  return readWarrantWatchlist(user.value)
-})
 
 const dates = ref([])
 const selectedDate = ref('')
@@ -965,18 +956,6 @@ watch(
   { immediate: true },
 )
 
-function onToggleWatchlist(row) {
-  const code = row?.warrant_code
-  if (!code) return
-  const limits = getWatchlistLimitsForUser(user.value)
-  const res = toggleWarrantWatchlist(user.value, code, limits.maxPerGroup)
-  if (!res.ok) {
-    statusText.value = res.error || '自選股更新失敗'
-    return
-  }
-  watchlistTick.value += 1
-}
-
 function applySearchBoxesToFilters() {
   const warrant = String(searchWarrantQ.value || '').trim()
   const underlying = String(searchUnderlyingQ.value || '').trim()
@@ -1495,42 +1474,13 @@ onUnmounted(() => {
           <i class="fas fa-trophy" aria-hidden="true"></i>
           報酬排行
         </button>
-        <button
-          type="button"
-          class="nav-item"
-          :class="{ active: engineView === 'watchlist' }"
-          @click="setEngineView('watchlist')"
-        >
-          <i class="fas fa-star" aria-hidden="true"></i>
-          自選股
-        </button>
       </div>
     </nav>
-
-    <template v-if="engineView === 'watchlist'">
-    <header class="hero">
-      <div class="page-title">
-        <h1>{{ pageH1 }}</h1>
-      </div>
-      <p class="lede">{{ pageLede }}</p>
-      <p v-if="stats" class="hero-stats">
-        <span class="stat"><span class="label">主檔歷史總數</span><strong>{{ stats.total_master?.toLocaleString?.() }}</strong></span>
-        <span class="stat-sep" aria-hidden="true">·</span>
-        <span class="stat"><span class="label">上市</span><strong>{{ stats.twse?.master_total?.toLocaleString?.() }}</strong></span>
-        <span class="stat-sep" aria-hidden="true">·</span>
-        <span class="stat"><span class="label">上櫃</span><strong>{{ stats.tpex?.master_total?.toLocaleString?.() }}</strong></span>
-        <span class="stat-sep" aria-hidden="true">·</span>
-        <span class="stat"><span class="label">最新成交日</span><strong>{{ latestTradeDate }}</strong></span>
-      </p>
-    </header>
-    </template>
 
     <WarrantHeatView
       v-if="engineView === 'heat'"
       :selected-code="selected?.warrant_code || ''"
-      :starred-codes="watchlistCodes"
       @select="onWarrantListSelect"
-      @toggle-star="onToggleWatchlist"
       @status="statusText = $event"
       @start-carousel="onHeatStartCarousel"
       @list-change="onHeatListChange"
@@ -1894,14 +1844,12 @@ onUnmounted(() => {
         :selected-code="selected?.warrant_code || ''"
         :sort="filters.sort"
         :sort-dir="filters.sortDir"
-        :starred-codes="watchlistCodes"
         :open="true"
         @select="selectMasterWarrant"
         @sort="setMasterSort"
         @page="onPage"
         @export="onExportMaster"
         @update:export-include-index="onOverviewIncludeIndex"
-        @toggle-star="onToggleWatchlist"
         @start-carousel="onScreenerStartCarousel"
       />
     </div>
@@ -1994,13 +1942,11 @@ onUnmounted(() => {
           :sort="filters.sort"
           :sort-dir="filters.sortDir"
           :open="true"
-          :starred-codes="watchlistCodes"
           @select="selectMasterWarrant"
           @sort="setMasterSort"
           @page="onPage"
           @export="onExportMaster"
           @update:export-include-index="masterExportIncludeIndex = $event"
-          @toggle-star="onToggleWatchlist"
         />
       </section>
     </template>
@@ -2033,21 +1979,10 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <WarrantWatchlist
-      v-if="engineView === 'watchlist'"
-      :user="user"
-      :codes="watchlistCodes"
-      :selected-code="selected?.warrant_code || ''"
-      @select="onWarrantListSelect"
-      @changed="watchlistTick += 1"
-    />
-
     <WarrantReturnRanking
       v-if="engineView === 'ranking'"
       :selected-code="selected?.warrant_code || ''"
-      :starred-codes="watchlistCodes"
       @select="onWarrantListSelect"
-      @toggle-star="onToggleWatchlist"
     />
 
     <div class="chart-host" aria-hidden="true">
