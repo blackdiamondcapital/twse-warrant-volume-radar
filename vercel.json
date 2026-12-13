@@ -53,6 +53,10 @@
     {
       "source": "/((?!robots\\.txt|sitemap\\.xml|favicon\\.svg|og-image\\.png|pwa-icon.*|analytics\\.js|manifest\\.webmanifest|sw\\.js|workbox-.*|registerSW\\.js|quantgems-brand-icon\\.png|assets/|warrant-assets/).*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
     }
   ]
 }
