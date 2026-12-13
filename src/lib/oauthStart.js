@@ -43,10 +43,10 @@ export function buildOAuthStartUrl() {
   const subpath = isWarrantSubpath()
   const returnTo = subpath ? `${origin}/warrant/` : origin
   if (isStandalonePwa()) {
-    const backend = backendAuthBase()
-    if (backend) {
+    const authBase = subpath ? origin : backendAuthBase()
+    if (authBase) {
       const redirect = subpath ? `${origin}/warrant/` : `${origin}/`
-      return `${backend}/api/auth/google?redirect=${encodeURIComponent(redirect)}`
+      return `${authBase}/api/auth/google?redirect=${encodeURIComponent(redirect)}`
     }
   }
   const url = new URL(`${MAIN_SITE_URL}/`)
