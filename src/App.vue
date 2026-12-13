@@ -935,6 +935,10 @@ async function loadScreenerOverview() {
 
 function setEngineView(view) {
   if (!ENGINE_VIEWS.includes(view)) return
+  if (view !== engineView.value) {
+    stopCarouselTimer()
+    carouselPlaying.value = false
+  }
   engineView.value = view
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (view === 'search') syncSearchBoxesFromQ()
