@@ -1,6 +1,8 @@
 import axios from 'axios'
+import { isWarrantSubpath } from './utils/pageSeo.js'
 
 const inferDefaultBase = () => {
+  if (isWarrantSubpath()) return '/warrant-api'
   if (import.meta.env.VITE_API_BASE) return import.meta.env.VITE_API_BASE
   return '/api'
 }

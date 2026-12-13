@@ -59,8 +59,21 @@ function setLinkHref(selector, href) {
   if (el) el.href = href
 }
 
+export function isWarrantSubpath(pathname) {
+  const raw = pathname != null
+    ? String(pathname)
+    : (typeof window !== 'undefined' ? String(window.location?.pathname || '') : '')
+  return /^\/warrant(\/|$)/.test(raw)
+}
+
+export function getAppBasePath(pathname) {
+  return isWarrantSubpath(pathname) ? '/warrant' : ''
+}
+
 export function viewFromPathname(pathname = '') {
-  const path = String(pathname || '/').replace(/\/+$/, '') || '/'
+  let path = String(pathname || '/').replace(/\/+$/, '') || '/'
+  if (path === '/warrant') path = '/'
+  else if (path.startsWith('/warrant/')) path = path.slice('/warrant'.length) || '/'
   if (path === '/search') return 'search'
   if (path === '/screener') return 'screener'
   if (path === '/watchlist') return 'watchlist'
@@ -93,7 +106,9 @@ export function applyViewPageSeo(view) {
 export function syncViewPath(view) {
   if (typeof window === 'undefined') return
   const key = VIEW_PATH[view] ? view : 'heat'
-  const nextPath = VIEW_PATH[key]
+  const base = getAppBasePath(window.location.pathname)
+  const suffix = VIEW_PATH[key]
+  const nextPath = base ? `${base}${suffix}` : suffix
   const { pathname, search, hash } = window.location
   if (pathname === nextPath) return
   window.history.replaceState({}, '', `${nextPath}${search}${hash}`)

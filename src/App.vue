@@ -29,7 +29,7 @@ import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, bui
 import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
 import { getCarouselLimitForUser, getWatchlistLimitsForUser } from './utils/planAccess.js'
 import { readWarrantWatchlist, toggleWarrantWatchlist } from './utils/warrantWatchlist.js'
-import { applyViewPageSeo, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
+import { applyViewPageSeo, isWarrantSubpath, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
 
 const {
   isAuthenticated,
@@ -255,6 +255,8 @@ const DAYS_PRESETS = [
 ]
 const exportingHeat = ref(false)
 /** 站內選單：heat／search／screener／watchlist／ranking 皆為權證引擎功能 */
+const isMountedUnderMainSite = isWarrantSubpath()
+const homeSiteHref = isMountedUnderMainSite ? '/' : MAIN_SITE_URL
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
 const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking', 'watchlist']
 const PAGE_H1 = {
@@ -1362,7 +1364,7 @@ onUnmounted(() => {
 
 <template>
   <div class="app" :class="{ 'app--results': engineView === 'screener' && showMasterResults }">
-    <PwaInstallPrompt />
+    <PwaInstallPrompt v-if="!isMountedUnderMainSite" />
     <div ref="topbarRef" class="topbar">
       <div class="topbar-start">
         <div class="home-link" aria-label="QuantGems 權證引擎">
@@ -1371,7 +1373,11 @@ onUnmounted(() => {
             <span class="home-link-site">權證引擎</span>
           </span>
         </div>
-        <a class="btn-home-site" :href="MAIN_SITE_URL" rel="noopener noreferrer">
+        <a
+          class="btn-home-site"
+          :href="homeSiteHref"
+          :rel="isMountedUnderMainSite ? undefined : 'noopener noreferrer'"
+        >
           <span class="btn-home-site__full">返回主站</span>
           <span class="btn-home-site__short">主站</span>
         </a>
