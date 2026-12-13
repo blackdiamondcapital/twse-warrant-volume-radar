@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, watch, onUnmounted, nextTick, computed } from
 import * as echarts from 'echarts'
 import { fetchStockPriceHistory, fetchStockQuote, fetchRankings, fetchComparison, fetchAiTechnicalAnalysis, fetchUserChartSettings, saveUserChartSettings, fetchStockMaster } from '../services/api'
 import { useAuth } from '../stores/auth'
+import { resolveIssueDateField } from '../utils/warrantDisplay.js'
 import { resolveUserAccess, LITE_FREE_PRO_UPGRADE_MESSAGE, canUseProChartFeatures } from '../utils/planAccess.js'
 import { useWatchlistSpeechRecognition, extractStockCodesFromSpeech, preprocessSpeechTranscriptForStock } from '../composables/useWatchlistSpeech.js'
 import { useQuadLayoutAvailable } from '../composables/useQuadLayoutAllowed.js'
@@ -97,8 +98,8 @@ const warrantFsChips = computed(() => {
       ),
     },
     {
-      label: '發行日',
-      value: d.issue_date || d.listed_date || d.exercise_start_date || null,
+      label: resolveIssueDateField(d)?.label || '發行日',
+      value: resolveIssueDateField(d)?.value || null,
     },
   ].filter((c) => c.value != null && c.value !== '')
 })

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { warrantTypeLabel, isPutWarrant } from '../utils/warrantDisplay.js'
+import { warrantTypeLabel, isPutWarrant, resolveIssueDateField } from '../utils/warrantDisplay.js'
 
 const props = defineProps({
   detail: { type: Object, default: null },
@@ -51,6 +51,7 @@ const metrics = computed(() => {
 const moreFields = computed(() => {
   const d = props.detail
   if (!d) return []
+  const issue = resolveIssueDateField(d)
   return [
     ['市場', d.market],
     ['類別', d.warrant_category],
@@ -58,7 +59,7 @@ const moreFields = computed(() => {
     ['漲跌', d.latest_price_change],
     ['最近成交日', d.latest_trade_date],
     ['發行量', d.issuance_units_thousand ?? d.accumulated_issuance ?? d.issuance],
-    ['發行日', d.issue_date || d.listed_date || d.exercise_start_date],
+    ...(issue ? [[issue.label, issue.value]] : []),
     ['最後交易日', d.last_trade_date],
     ['出表日', d.report_date],
   ].filter(([, v]) => v != null && v !== '')

@@ -178,3 +178,17 @@ export function formatVolumeLots(volume, close, turnover, digits = 0) {
     minimumFractionDigits: digits > 0 ? 0 : undefined,
   })
 }
+
+/**
+ * 發行日：上櫃用 listed_date；上市用履約開始日。
+ * 上市歐式權證的履約開始日＝到期日，不能當發行日，改用首筆成交日（first_trade_date），沒有就不顯示。
+ */
+export function resolveIssueDateField(d) {
+  if (!d) return null
+  if (d.listed_date) return { label: '發行日', value: String(d.listed_date).slice(0, 10) }
+  const start = String(d.exercise_start_date || d.issue_date || '').slice(0, 10)
+  const expiry = resolveExpiryDate(d)
+  if (start && (!expiry || start < expiry)) return { label: '發行日', value: start }
+  if (d.first_trade_date) return { label: '首筆成交', value: String(d.first_trade_date).slice(0, 10) }
+  return null
+}

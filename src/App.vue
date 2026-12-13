@@ -24,7 +24,7 @@ import { buildMasterSearchParams } from './utils/masterSearchParams.js'
 import { loadOneClickParams, saveOneClickParams, ONE_CLICK_DEFAULTS } from './utils/oneClickWarrantFilter.js'
 import { filterRowsForOneClick } from './utils/oneClickWarrantMetrics.js'
 import { filterMasterRowsByQuery, isCodeLikeMasterQuery, isWarrantCodeQuery, buildStockCodeLookupFilters } from './utils/masterSearchMatch.js'
-import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields } from './utils/warrantDisplay.js'
+import { isUnexpiredWarrant, computeChangeFromBars, resolveDaysToExpiry, resolveExpiryDate, normalizeWarrantExpiryFields, resolveIssueDateField } from './utils/warrantDisplay.js'
 import { canUseProChartFeatures, getCarouselLimitForUser } from './utils/planAccess.js'
 import { applyViewPageSeo, isWarrantSubpath, syncViewPath, viewFromPathname } from './utils/pageSeo.js'
 
@@ -833,6 +833,37 @@ function requireLoginForChart() {
   return false
 }
 
+let warrantDataStartPromise = null
+/** 權證成交資料的最早日期；首筆成交日等於它時代表更早的成交沒收錄，不能當發行日 */
+function getWarrantDataStart() {
+  if (!warrantDataStartPromise) {
+    warrantDataStartPromise = fetchDates(2000)
+      .then((dates) => (dates || []).reduce((min, x) => {
+        const s = String(x?.date ?? x ?? '').slice(0, 10)
+        return s && (!min || s < min) ? s : min
+      }, ''))
+      .catch(() => {
+        warrantDataStartPromise = null
+        return ''
+      })
+  }
+  return warrantDataStartPromise
+}
+
+/** 上市歐式權證沒有可用的發行日：用本期首筆成交日補上 */
+async function fillFirstTradeDate(code) {
+  if (!code || resolveIssueDateField(detail.value)) return
+  try {
+    const [resp, dataStart] = await Promise.all([fetchTimeseries({ code, limitDays: 750 }), getWarrantDataStart()])
+    const first = String(resp?.data?.[0]?.trade_date || '').slice(0, 10)
+    if (!first || !dataStart || first <= dataStart) return
+    if (detail.value?.warrant_code !== code) return
+    detail.value = { ...detail.value, first_trade_date: first }
+  } catch {
+    /* 補不到就不顯示發行日 */
+  }
+}
+
 async function selectWarrant(row, { openChart = true } = {}) {
   if (!row?.warrant_code) return
   const idx = masterCarouselRows.value.findIndex((r) => r.warrant_code === row.warrant_code)
@@ -884,6 +915,7 @@ async function selectWarrant(row, { openChart = true } = {}) {
         /* ignore */
       }
     }
+    void fillFirstTradeDate(row.warrant_code)
     await nextTick()
     if (openChart) openTechChartOrLogin()
   } catch (err) {
