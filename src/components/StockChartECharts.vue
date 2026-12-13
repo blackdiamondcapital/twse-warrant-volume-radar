@@ -4962,9 +4962,13 @@ function closeWarrantInfoPanel() {
   warrantInfoOpen.value = false
 }
 
+let lastMobileFsBackAt = 0
 function onMobileFsToolbarBack(event) {
   try { event?.preventDefault?.() } catch (_) {}
   try { event?.stopPropagation?.() } catch (_) {}
+  const now = Date.now()
+  if (now - lastMobileFsBackAt < 400) return
+  lastMobileFsBackAt = now
   if (event?.currentTarget?.disabled || !props.canNavigateBack) return
   emit('request-back')
   if (isFullscreen.value) toggleFullscreen()
@@ -5190,6 +5194,14 @@ function applyCssFullscreen(el) {
   el.style.boxSizing = 'border-box'
   el.style.zIndex = '9999'
   el.style.background = '#0b1220'
+  const iphone = /iPhone|iPod/.test(String(navigator.userAgent || ''))
+  const standalone = !!(window.navigator?.standalone || window.matchMedia?.('(display-mode: standalone)')?.matches)
+  el.style.paddingTop = (iphone && standalone)
+    ? 'max(env(safe-area-inset-top, 0px), 59px)'
+    : 'env(safe-area-inset-top, 0px)'
+  el.style.paddingLeft = 'env(safe-area-inset-left, 0px)'
+  el.style.paddingRight = 'env(safe-area-inset-right, 0px)'
+  el.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)'
   nextTick(() => {
     try { syncFullscreenChartViewportLayout('apply-css-fullscreen') } catch (_) {}
     try { window.dispatchEvent(new Event('resize')) } catch (_) {}
@@ -5217,6 +5229,10 @@ function clearCssFullscreen(el) {
   el.style.boxSizing = ''
   el.style.zIndex = ''
   el.style.background = ''
+  el.style.paddingTop = ''
+  el.style.paddingLeft = ''
+  el.style.paddingRight = ''
+  el.style.paddingBottom = ''
 }
 
 function toggleFullscreen() {
@@ -12145,6 +12161,7 @@ onUnmounted(() => {
           class="mobile-fs-toolbar-back-btn"
           :disabled="!canNavigateBack"
           aria-label="返回上一頁"
+          @pointerup="onMobileFsToolbarBack($event)"
           @click="onMobileFsToolbarBack($event)"
         >
           <i class="fas fa-arrow-left" aria-hidden="true"></i>
@@ -12601,6 +12618,7 @@ onUnmounted(() => {
             class="mobile-fs-toolbar-back-btn"
             :disabled="!canNavigateBack"
             aria-label="返回上一頁"
+            @pointerup="onMobileFsToolbarBack($event)"
             @click="onMobileFsToolbarBack($event)"
           >
             <i class="fas fa-arrow-left" aria-hidden="true"></i>
@@ -18580,11 +18598,11 @@ onUnmounted(() => {
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
     display: flex;
     flex-direction: column;
-    padding: 0 !important;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
     /* 工具列縮矮後，扣減量同步降低，把垂直空間還給圖表 */
     /* 查詢與 K 線、圖示同一列，工具列總高度再降 */
-    --chart-container-height: calc(100svh - 122px);
-    --chart-container-min-height: max(200px, calc(100svh - 122px));
+    --chart-container-height: calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    --chart-container-min-height: max(200px, calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   }
 
   .stock-chart.mobile-fs-toolbar-collapsed:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
@@ -18621,6 +18639,12 @@ onUnmounted(() => {
     cursor: pointer;
     flex-shrink: 0;
     box-sizing: border-box;
+    position: relative;
+    z-index: 50;
+    pointer-events: auto;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -20494,9 +20518,23 @@ onUnmounted(() => {
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-back-btn,
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-collapse-btn,
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-expand {
-  min-height: 38px !important;
-  padding: 8px 12px !important;
+  min-height: 44px !important;
+  padding: 10px 14px !important;
   border-radius: 12px !important;
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 480px) {
+    html.qg-standalone .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen),
+    html.qg-ios-pwa .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
+      padding-top: max(env(safe-area-inset-top, 0px), 59px) !important;
+    }
+  }
+  @media (display-mode: standalone) and (max-width: 480px),
+    (display-mode: fullscreen) and (max-width: 480px) {
+    .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
+      padding-top: max(env(safe-area-inset-top, 0px), 59px) !important;
+    }
+  }
 }
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box,
 .stock-chart.stock-chart--warrant.is-fullscreen .fullscreen-search-box--mobile-panel,
