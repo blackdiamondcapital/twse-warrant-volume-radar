@@ -1158,18 +1158,24 @@ function syncFullscreenChartViewportLayout(reason = '') {
   let rootW = 0
   let rootH = 0
   try {
-    const rect = root.getBoundingClientRect?.()
-    rootW = Math.max(rootW, Number(rect?.width || 0))
-    rootH = Math.max(rootH, Number(rect?.height || 0))
+    rootW = Number(root.clientWidth || 0)
+    rootH = Number(root.clientHeight || 0)
   } catch (_) {}
   try {
-    rootW = Math.max(rootW, Number(root.clientWidth || 0))
-    rootH = Math.max(rootH, Number(root.clientHeight || 0))
+    const rect = root.getBoundingClientRect?.()
+    if (!(rootW > 0)) rootW = Number(rect?.width || 0)
+    // Prefer content-box height. Do not max() with visualViewport/innerHeight:
+    // iPhone PWA those include home indicator and overlay the volume subplot.
+    if (!(rootH > 80)) rootH = Number(rect?.height || 0)
   } catch (_) {}
   try {
     if (typeof window !== 'undefined') {
-      rootW = Math.max(rootW, Number(window.visualViewport?.width || 0), Number(window.innerWidth || 0))
-      rootH = Math.max(rootH, Number(window.visualViewport?.height || 0), Number(window.innerHeight || 0))
+      if (!(rootW > 0)) {
+        rootW = Math.max(Number(window.visualViewport?.width || 0), Number(window.innerWidth || 0))
+      }
+      if (!(rootH > 80)) {
+        rootH = Math.max(Number(window.visualViewport?.height || 0), Number(window.innerHeight || 0))
+      }
     }
   } catch (_) {}
   if (!(rootW > 0) || !(rootH > 0)) return false
@@ -1181,8 +1187,31 @@ function syncFullscreenChartViewportLayout(reason = '') {
     headerH = Math.max(headerH, Number(headerRect?.height || 0), Number(header?.clientHeight || 0))
   } catch (_) {}
 
+  let dockReserve = 0
+  try {
+    const dock = root.querySelector?.('.fullscreen-carousel-controls--dock')
+    if (dock) {
+      const pos = typeof window !== 'undefined' ? window.getComputedStyle(dock).position : ''
+      if (pos === 'fixed' || pos === 'absolute') {
+        const dh = Number(dock.getBoundingClientRect()?.height || 0)
+        if (dh > 0) dockReserve += Math.round(dh + 16)
+      }
+    }
+  } catch (_) {}
+  try {
+    const ua = String(navigator.userAgent || '')
+    const iphone = /iPhone|iPod/.test(ua)
+    const standalone = !!(window.navigator?.standalone || window.matchMedia?.('(display-mode: standalone)')?.matches)
+    if (iphone && standalone) {
+      const padB = typeof window !== 'undefined'
+        ? (parseFloat(window.getComputedStyle(root).paddingBottom) || 0)
+        : 0
+      if (padB < 20) dockReserve += 34
+    }
+  } catch (_) {}
+
   const resolvedWidth = Math.max(160, Math.round(rootW))
-  const resolvedHeight = Math.max(220, Math.round(rootH - headerH))
+  const resolvedHeight = Math.max(220, Math.round(rootH - headerH - dockReserve))
   const widthPx = `${resolvedWidth}px`
   const heightPx = `${resolvedHeight}px`
 
@@ -5245,7 +5274,9 @@ function applyCssFullscreen(el) {
     : 'env(safe-area-inset-top, 0px)'
   el.style.paddingLeft = 'env(safe-area-inset-left, 0px)'
   el.style.paddingRight = 'env(safe-area-inset-right, 0px)'
-  el.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)'
+  el.style.paddingBottom = (iphone && standalone)
+    ? 'max(env(safe-area-inset-bottom, 0px), 34px)'
+    : 'env(safe-area-inset-bottom, 0px)'
   nextTick(() => {
     try { syncFullscreenChartViewportLayout('apply-css-fullscreen') } catch (_) {}
     try { window.dispatchEvent(new Event('resize')) } catch (_) {}
@@ -8309,16 +8340,7 @@ function renderChart() {
   const hasSubplot = subCount > 0
   // Any sub-chart: squeeze into real canvas H; do not inflate --chart-container-* (avoids clipping past viewport)
   const squeezeManySubs = hasSubplot
-  let carouselDockReservePx = 0
-  try {
-    if (isFullscreen.value && showFullscreenCarouselControls.value) {
-      const mobileFs = typeof window !== 'undefined'
-        && window.matchMedia
-        && window.matchMedia('(max-width: 768px)').matches
-      carouselDockReservePx = mobileFs ? 80 : 64
-    }
-  } catch (_) {}
-  const bottomPadding = (hasSubplot ? Math.min(64, 12 + subCount * 12) : 8) + carouselDockReservePx
+  const bottomPadding = hasSubplot ? Math.min(64, 12 + subCount * 12) : 8
 
   const minMainPx = mtCompact ? 150 : 220
   const macdMinSubPx = containerWidth >= 1800 ? 190 : (containerWidth >= 1500 ? 170 : (containerWidth >= 1280 ? 145 : 115))
@@ -18671,13 +18693,13 @@ onUnmounted(() => {
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
     /* 工具列縮矮後，扣減量同步降低，把垂直空間還給圖表 */
     /* 查詢與 K 線、圖示同一列，工具列總高度再降 */
-    --chart-container-height: calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    --chart-container-min-height: max(200px, calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    --chart-container-height: calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px);
+    --chart-container-min-height: max(200px, calc(100svh - 122px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px));
   }
 
   .stock-chart.mobile-fs-toolbar-collapsed:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
-    --chart-container-height: calc(100svh - 52px - env(safe-area-inset-top, 0px));
-    --chart-container-min-height: max(200px, calc(100svh - 52px - env(safe-area-inset-top, 0px)));
+    --chart-container-height: calc(100svh - 52px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px);
+    --chart-container-min-height: max(200px, calc(100svh - 52px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 72px));
   }
 
   .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-fs-toolbar-nav-row {
@@ -20599,12 +20621,23 @@ onUnmounted(() => {
     html.qg-standalone .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen),
     html.qg-ios-pwa .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
       padding-top: max(env(safe-area-inset-top, 0px), 59px) !important;
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), 34px) !important;
+    }
+    html.qg-standalone .stock-chart.mobile-fs-toolbar-collapsed:is(:fullscreen, .is-fullscreen, :-webkit-full-screen),
+    html.qg-ios-pwa .stock-chart.mobile-fs-toolbar-collapsed:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
+      --chart-container-height: calc(100svh - 52px - max(env(safe-area-inset-top, 0px), 59px) - max(env(safe-area-inset-bottom, 0px), 34px) - 72px);
+      --chart-container-min-height: max(200px, calc(100svh - 52px - max(env(safe-area-inset-top, 0px), 59px) - max(env(safe-area-inset-bottom, 0px), 34px) - 72px));
     }
   }
   @media (display-mode: standalone) and (max-width: 480px),
     (display-mode: fullscreen) and (max-width: 480px) {
     .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
       padding-top: max(env(safe-area-inset-top, 0px), 59px) !important;
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), 34px) !important;
+    }
+    .stock-chart.mobile-fs-toolbar-collapsed:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) {
+      --chart-container-height: calc(100svh - 52px - max(env(safe-area-inset-top, 0px), 59px) - max(env(safe-area-inset-bottom, 0px), 34px) - 72px);
+      --chart-container-min-height: max(200px, calc(100svh - 52px - max(env(safe-area-inset-top, 0px), 59px) - max(env(safe-area-inset-bottom, 0px), 34px) - 72px));
     }
   }
 }
