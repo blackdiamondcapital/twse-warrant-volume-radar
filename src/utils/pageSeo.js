@@ -10,7 +10,6 @@ export const VIEW_PATH = {
   heat: '/',
   search: '/search',
   screener: '/screener',
-  ranking: '/ranking',
 }
 
 const VIEW_SEO = {
@@ -31,12 +30,6 @@ const VIEW_SEO = {
     description:
       '瀏覽全市場未到期台股權證，可篩認購／認售、依收盤、漲跌幅、成交量與剩餘天數排序。僅供研究參考。',
     keywords: '權證總覽,權證列表,未到期權證,認購認售,權證漲跌幅,QuantGems',
-  },
-  ranking: {
-    title: '權證排行',
-    description:
-      '依期間比較台股權證報酬表現，快速找出相對強弱的認購／認售標的。僅供研究參考，非投資建議。',
-    keywords: '權證報酬排行,權證漲幅,權證強弱,認購認售,QuantGems',
   },
 }
 
@@ -69,7 +62,6 @@ export function viewFromPathname(pathname = '') {
   else if (path.startsWith('/warrant/')) path = path.slice('/warrant'.length) || '/'
   if (path === '/search') return 'search'
   if (path === '/screener') return 'screener'
-  if (path === '/ranking') return 'ranking'
   return 'heat'
 }
 

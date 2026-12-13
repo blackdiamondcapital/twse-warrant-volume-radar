@@ -15,7 +15,6 @@ import { buildOAuthStartUrl, isStandalonePwa, syncAuthTokenToMainSite, MAIN_SITE
 import { useAuth } from './lib/auth'
 import MasterScreener from './components/MasterScreener.vue'
 import WarrantHeatView from './components/WarrantHeatView.vue'
-import WarrantReturnRanking from './components/WarrantReturnRanking.vue'
 import StockChartECharts from './components/StockChartECharts.vue'
 import PwaInstallPrompt from './components/PwaInstallPrompt.vue'
 import { exportMasterToExcel } from './utils/exportMasterExcel.js'
@@ -252,22 +251,20 @@ const DAYS_PRESETS = [
   { key: 'custom', label: '自訂天數', max: 'custom' },
 ]
 const exportingHeat = ref(false)
-/** 站內選單：heat／search／screener／ranking 皆為權證引擎功能 */
+/** 站內選單：heat／search／screener 皆為權證引擎功能 */
 const isMountedUnderMainSite = isWarrantSubpath()
 const homeSiteHref = isMountedUnderMainSite ? '/' : MAIN_SITE_URL
 const engineView = ref(viewFromPathname(typeof window !== 'undefined' ? window.location.pathname : '/'))
-const ENGINE_VIEWS = ['heat', 'search', 'screener', 'ranking']
+const ENGINE_VIEWS = ['heat', 'search', 'screener']
 const PAGE_H1 = {
   heat: '台股權證篩選與當日成交熱度',
   search: '權證搜尋',
   screener: '台股權證總覽：Excel 匯出',
-  ranking: '權證報酬排行',
 }
 const PAGE_LEDE = {
   heat: '查詢台股認購／認售成交熱度，對照上市上櫃排行，找出當日市場焦點權證。',
   search: '依標的、履約價、剩餘天數與成交條件篩選全市場權證，再用全螢幕 K 線研究走勢。',
   screener: '匯出未到期台股權證主檔（可選個股或含指數類）。',
-  ranking: '比較台股權證期間報酬，快速找出相對強弱的認購／認售標的。',
 }
 const pageH1 = computed(() => PAGE_H1[engineView.value] || PAGE_H1.heat)
 const pageLede = computed(() => PAGE_LEDE[engineView.value] || PAGE_LEDE.heat)
@@ -1465,15 +1462,6 @@ onUnmounted(() => {
           <i class="fas fa-filter" aria-hidden="true"></i>
           權證總覽
         </button>
-        <button
-          type="button"
-          class="nav-item"
-          :class="{ active: engineView === 'ranking' }"
-          @click="setEngineView('ranking')"
-        >
-          <i class="fas fa-trophy" aria-hidden="true"></i>
-          報酬排行
-        </button>
       </div>
     </nav>
 
@@ -1978,12 +1966,6 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
-
-    <WarrantReturnRanking
-      v-if="engineView === 'ranking'"
-      :selected-code="selected?.warrant_code || ''"
-      @select="onWarrantListSelect"
-    />
 
     <div class="chart-host" aria-hidden="true">
       <StockChartECharts

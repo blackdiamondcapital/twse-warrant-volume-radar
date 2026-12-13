@@ -130,65 +130,6 @@ export async function fetchUnderlyingWarrants({
   )
 }
 
-function isNotFoundError(err) {
-  const status = err?.response?.status
-  if (status === 404) return true
-  return /status code 404|Not Found/i.test(String(err?.message || ''))
-}
-
-function rowsHaveReturns(rows) {
-  return (rows || []).some((row) => {
-    const pct = Number(row?.change_pct)
-    return row?.change_pct != null && Number.isFinite(pct)
-  })
-}
-
-async function tryReturnEndpoint(path, params, headers) {
-  const data = unwrap(
-    await api.get(path, { params, headers }),
-    '報酬排行查詢失敗',
-  )
-  if (!rowsHaveReturns(data.rows)) {
-    throw new Error('報酬排行尚未回傳漲跌幅')
-  }
-  return data
-}
-
-export async function fetchReturnRankings({
-  date,
-  period = 'daily',
-  market = 'both',
-  type = '',
-  rankingType = 'gainers',
-  limit = 100,
-} = {}) {
-  const kind = type === 'call' || type === 'put' ? type : ''
-  const params = {
-    date: date || undefined,
-    period,
-    market: market || 'both',
-    limit,
-    rankingType,
-    metric: 'returns',
-    wtype: kind || undefined,
-    _ts: Date.now(),
-  }
-  const headers = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
-  const paths = ['/warrants/rankings', '/warrants/returns', '/warrants/period-returns']
-  let lastError = null
-  for (const path of paths) {
-    try {
-      return await tryReturnEndpoint(path, params, headers)
-    } catch (err) {
-      lastError = err
-      if (!isNotFoundError(err) && !/尚未回傳漲跌幅/.test(String(err?.message || ''))) {
-        throw err
-      }
-    }
-  }
-  throw lastError || new Error('報酬排行載入失敗')
-}
-
 function warrantNameKey(name) {
   return String(name || '').replace(/\s+/g, '')
 }
