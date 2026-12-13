@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
       },
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: null,
         includeAssets: [
           'favicon.svg',
           'pwa-icon.svg',
@@ -117,6 +118,9 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    build: {
+      assetsDir: 'warrant-assets',
+    },
     server: {
       port: 5180,
       strictPort: true,

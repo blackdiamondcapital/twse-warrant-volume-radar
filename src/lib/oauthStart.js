@@ -4,6 +4,8 @@
  * - iOS／Android PWA（standalone）：不可先跳 www（會被系統踢出 App 開 Safari），
  *   改在 PWA 內走後端 OAuth 回本站，再另開主站寫入 token 完成連動。
  */
+import { isWarrantSubpath } from '../utils/pageSeo.js'
+
 export const MAIN_SITE_URL = String(import.meta.env.VITE_MAIN_SITE_URL || 'https://www.quantgems.com')
   .trim()
   .replace(/\/$/, '')
@@ -37,11 +39,13 @@ function currentOrigin() {
 }
 
 export function buildOAuthStartUrl() {
-  const returnTo = currentOrigin()
+  const origin = currentOrigin()
+  const subpath = isWarrantSubpath()
+  const returnTo = subpath ? `${origin}/warrant/` : origin
   if (isStandalonePwa()) {
     const backend = backendAuthBase()
     if (backend) {
-      const redirect = `${returnTo}/`
+      const redirect = subpath ? `${origin}/warrant/` : `${origin}/`
       return `${backend}/api/auth/google?redirect=${encodeURIComponent(redirect)}`
     }
   }
@@ -53,6 +57,7 @@ export function buildOAuthStartUrl() {
 
 /** PWA 登入後把同一 token 寫進主站（另開分頁；失敗則忽略，不踢出 PWA） */
 export function syncAuthTokenToMainSite(token) {
+  if (isWarrantSubpath()) return
   const t = String(token || '').trim()
   if (!t || typeof window === 'undefined') return
   try {
