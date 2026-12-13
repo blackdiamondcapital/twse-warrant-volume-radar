@@ -4327,12 +4327,36 @@ function persistControlPanelOpenState() {
 const controlPanelEl = ref(null)
 /** 視窗寬度 ≤768px（matchMedia）：全螢幕時工具列網格／搜尋列等版面旗標 */
 const useMobileKlineDropdown = ref(false)
+const useTabletFsBackBtn = ref(false)
+
+function isTabletFsBackViewport() {
+  try {
+    if (typeof window === 'undefined') return false
+    const w = Number(window.innerWidth) || 0
+    if (!(w > 768)) return false
+    const ua = String(navigator.userAgent || '')
+    const ipad = /iPad/i.test(ua)
+      || (String(navigator.platform || '') === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1)
+    if (ipad) return true
+    if (w > 1440) return false
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    const multiTouch = Number(navigator.maxTouchPoints || 0) > 1
+    return !!(coarse || multiTouch)
+  } catch (_) {
+    return false
+  }
+}
 
 function updateUseMobileKlineDropdown() {
   try {
     useMobileKlineDropdown.value = !!(window.matchMedia && window.matchMedia('(max-width: 768px)').matches)
   } catch (_) {
     useMobileKlineDropdown.value = false
+  }
+  try {
+    useTabletFsBackBtn.value = isTabletFsBackViewport()
+  } catch (_) {
+    useTabletFsBackBtn.value = false
   }
 }
 
@@ -4346,6 +4370,13 @@ const showFullscreenCarouselControls = computed(() => {
 
 /** Mobile fullscreen (max-width 768px): toolbar collapse / expand */
 const showMobileFsToolbarCollapseUi = computed(() => isFullscreen.value && useMobileKlineDropdown.value)
+/** 桌機／iPad 全螢幕共用單列工具列 */
+const useDesktopLikeTabletToolbar = computed(() => isFullscreen.value && !useMobileKlineDropdown.value)
+const showTabletFsToolbarBackBtn = computed(() => (
+  useDesktopLikeTabletToolbar.value && useTabletFsBackBtn.value
+))
+/** iPad／桌機全螢幕不在頂欄放原始／神奇／階梯，避免互相覆蓋 */
+const showKlineModeInToolbar = computed(() => !useDesktopLikeTabletToolbar.value)
 /** 權證引擎手機版：僅十字線查價，不用查價線 dock／導覽列 */
 const useWarrantMobileCrosshair = computed(() => isWarrantRadar.value && isMobileUi.value)
 
@@ -4796,6 +4827,19 @@ function isMobileViewport() {
   } catch (_) {
     return false
   }
+}
+
+function isIosTouchDevice() {
+  try {
+    const ua = String(navigator.userAgent || '')
+    if (/iPhone|iPad|iPod/i.test(ua)) return true
+    if (String(navigator.platform || '') === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1) return true
+  } catch {}
+  return false
+}
+
+function shouldSkipNativeFullscreen() {
+  return isMobileViewport() || isIosTouchDevice()
 }
 
 function getViewportHeightPx() {
@@ -5287,9 +5331,9 @@ function toggleFullscreen() {
         rootClientHeight: el.clientHeight,
       })
     })
-    // 3. 桌機才嘗試原生全螢幕。手機瀏覽器每次呼叫 requestFullscreen
-    //    都會顯示「如何退出全螢幕」的系統提示；手機維持 CSS 全螢幕即可。
-    if (!isMobileViewport()) {
+    // 3. 桌機才嘗試原生全螢幕。iPhone／iPad 每次呼叫 requestFullscreen
+    //    都會顯示「如何退出全螢幕」的系統提示；維持 CSS 全螢幕即可。
+    if (!shouldSkipNativeFullscreen()) {
       try {
         const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen
         if (req) {
@@ -5460,6 +5504,7 @@ async function exportChartImage() {
 }
 
 async function requestFullscreenForPanel() {
+  if (shouldSkipNativeFullscreen()) return false
   const el = rootEl.value || document.querySelector('.stock-chart')
   if (!el) return false
   try {
@@ -12140,6 +12185,7 @@ onUnmounted(() => {
       'stock-chart--multi-tile': multiTileMode && !isFullscreen,
       'warrant-info-open': isFullscreen && warrantInfoOpen,
       'stock-chart--warrant': isWarrantRadar,
+      'stock-chart--tablet-fs': useDesktopLikeTabletToolbar,
     }"
     ref="rootEl"
   >
@@ -12186,6 +12232,18 @@ onUnmounted(() => {
       >
         <!-- 手機版：顯示根數與週期按鈕包裝在一起 -->
         <div class="mobile-period-row" :class="{ 'mobile-period-row--warrant': isWarrantRadar }">
+          <button
+            v-if="showTabletFsToolbarBackBtn"
+            type="button"
+            class="tablet-fs-toolbar-back-btn"
+            :disabled="!canNavigateBack"
+            aria-label="返回上一頁"
+            @pointerup="onMobileFsToolbarBack($event)"
+            @click="onMobileFsToolbarBack($event)"
+          >
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            <span>返回</span>
+          </button>
           <div class="mobile-period-main" :class="{ 'mobile-period-main--warrant': isWarrantRadar }">
             <span v-if="isWarrantRadar" class="warrant-period-label">日線</span>
             <div class="mobile-period-tools">
@@ -12236,9 +12294,12 @@ onUnmounted(() => {
         <!-- 手機全螢幕：K 線切換 | 股票查詢 | 圖示同一列；桌機用 display:contents 維持原 flex 子項 -->
         <div class="mobile-toolbar-secondary">
         <div class="kline-search-cluster">
-        <!-- K線模式：桌機三按鈕（原始／神奇／轉折）；手機／窄螢幕（isMobileUi）圖示下拉；權證引擎亦顯示 -->
-        <div class="kline-mode-toggle">
-          <template v-if="!isMobileUi">
+        <!-- K線模式：桌機三按鈕（原始／神奇／轉折）；手機／窄螢幕（isMobileUi）圖示下拉；iPad 全螢幕改走圖表控制 -->
+        <div
+          v-if="showKlineModeInToolbar || showKlineCrosshairToggle"
+          class="kline-mode-toggle"
+        >
+          <template v-if="showKlineModeInToolbar && !isMobileUi">
             <button
               type="button"
               class="mode-btn"
@@ -12270,7 +12331,7 @@ onUnmounted(() => {
               <span>階梯線</span>
             </button>
           </template>
-          <template v-else>
+          <template v-else-if="showKlineModeInToolbar">
           <div class="kline-mode-select-shell">
             <div
               class="kline-mode-icon-dropdown"
@@ -20439,7 +20500,8 @@ onUnmounted(() => {
   }
 }
 
-/* 權證引擎全螢幕工具列：三列同高、對齊，避免日線／報價／圖示各長各的 */
+/* 權證引擎手機全螢幕工具列：三列同高、對齊（平板另走 tablet-fs） */
+@media (max-width: 768px) {
 .stock-chart.stock-chart--warrant:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
   gap: 8px !important;
   padding: 8px !important;
@@ -20522,6 +20584,7 @@ onUnmounted(() => {
   padding: 10px 14px !important;
   border-radius: 12px !important;
 }
+}
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 480px) {
     html.qg-standalone .stock-chart:is(:fullscreen, .is-fullscreen, :-webkit-full-screen),
@@ -20545,6 +20608,80 @@ onUnmounted(() => {
 .stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:fullscreen .frequency-controls,
 .stock-chart.stock-chart--warrant.mobile-fs-toolbar-collapsed:-webkit-full-screen .frequency-controls {
   display: none !important;
+}
+
+.tablet-fs-toolbar-back-btn {
+  display: none;
+}
+
+/* 桌機／iPad 全螢幕：單列工具列，避免原始／神奇／階梯互相覆蓋 */
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .frequency-controls {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  padding: 8px 10px !important;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row,
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .kline-search-cluster,
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions,
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions-buttons,
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-toolbar-secondary {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  max-width: none !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-period-row {
+  flex: 0 1 auto !important;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .mobile-toolbar-secondary {
+  flex: 1 1 auto !important;
+  justify-content: flex-end !important;
+  margin-left: auto !important;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .fullscreen-actions {
+  margin-left: 0 !important;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .tablet-fs-toolbar-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 72px;
+  padding: 0 12px;
+  margin: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 201, 138, 0.32);
+  background: rgba(12, 18, 34, 0.94);
+  color: #f7edd4;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 41;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.stock-chart--tablet-fs:is(:fullscreen, .is-fullscreen, :-webkit-full-screen) .tablet-fs-toolbar-back-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+  pointer-events: none;
 }
 
 </style>
