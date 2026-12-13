@@ -305,7 +305,14 @@ let carouselTimer = null
 
 const masterCarouselEnabled = computed(() => masterCarouselRows.value.length > 1)
 const heatCarouselBarVisible = computed(
-  () => engineView.value === 'heat' && masterCarouselEnabled.value,
+  () => engineView.value === 'heat' && carouselSource.value === 'heat' && masterCarouselEnabled.value,
+)
+const screenerCarouselBarVisible = computed(
+  () =>
+    engineView.value === 'screener'
+    && !showMasterResults.value
+    && carouselSource.value === 'screener'
+    && masterCarouselEnabled.value,
 )
 
 const carouselCurrentRow = computed(() =>
@@ -356,13 +363,19 @@ function applyCarouselList(list, selectedRow, source = '') {
     next.push(row)
   }
   const limit = Math.max(getCarouselLimitForUser(user.value, 'watchlist'), 2)
-  masterCarouselRows.value = next.slice(0, limit)
-  if (source) carouselSource.value = source
   const code = String(selectedRow?.warrant_code || '').trim()
-  const idx = code
-    ? masterCarouselRows.value.findIndex((r) => String(r?.warrant_code || '') === code)
+  const fullIdx = code
+    ? next.findIndex((r) => String(r?.warrant_code || '') === code)
     : -1
-  carouselIndex.value = idx >= 0 ? idx : 0
+  if (fullIdx >= limit) {
+    const rotated = [...next.slice(fullIdx), ...next.slice(0, fullIdx)]
+    masterCarouselRows.value = rotated.slice(0, limit)
+    carouselIndex.value = 0
+  } else {
+    masterCarouselRows.value = next.slice(0, limit)
+    carouselIndex.value = fullIdx >= 0 ? fullIdx : 0
+  }
+  if (source) carouselSource.value = source
   if (masterCarouselRows.value.length <= 1) {
     stopCarouselTimer()
     carouselPlaying.value = false
@@ -387,6 +400,13 @@ function onHeatListChange(list) {
 function onHeatStartCarousel(list) {
   if (!Array.isArray(list) || list.length < 2) return
   applyCarouselList(list, list[0], 'heat')
+  return startMasterCarousel()
+}
+
+function onScreenerStartCarousel(list) {
+  const rows = Array.isArray(list) && list.length ? list : masterRows.value
+  if (!rows || rows.length < 2) return
+  applyCarouselList(rows, rows[0], 'screener')
   return startMasterCarousel()
 }
 
@@ -565,9 +585,12 @@ async function loadMaster() {
   } finally {
     if (loadRequestId === masterLoadRequestId) {
       loadingMaster.value = false
-      // 權證總覽／搜尋結果不使用輪播（輪播保留給熱度／自選／排行）
-      if (carouselSource.value === 'screener' || engineView.value === 'screener') {
-        clearScreenerCarousel()
+      if (engineView.value === 'screener') {
+        if (!showMasterResults.value && masterRows.value.length > 1) {
+          applyCarouselList(masterRows.value, selected.value, 'screener')
+        } else {
+          clearScreenerCarousel()
+        }
       }
     }
   }
@@ -920,6 +943,10 @@ async function loadScreenerOverview() {
 
 function setEngineView(view) {
   if (!ENGINE_VIEWS.includes(view)) return
+  if (view !== engineView.value) {
+    stopCarouselTimer()
+    carouselPlaying.value = false
+  }
   engineView.value = view
   window.scrollTo({ top: 0, behavior: 'smooth' })
   if (view === 'search') syncSearchBoxesFromQ()
@@ -1060,7 +1087,11 @@ function backToSearch() {
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
-  clearScreenerCarousel()
+  if (!showMasterResults.value && masterRows.value.length > 1) {
+    applyCarouselList(masterRows.value, row, 'screener')
+  } else {
+    clearScreenerCarousel()
+  }
   await selectWarrant(row)
 }
 
@@ -1866,7 +1897,35 @@ onUnmounted(() => {
         @export="onExportMaster"
         @update:export-include-index="onOverviewIncludeIndex"
         @toggle-star="onToggleWatchlist"
+        @start-carousel="onScreenerStartCarousel"
       />
+    </div>
+    <div v-if="screenerCarouselBarVisible" class="carousel-bar panel carousel-bar--mobile">
+      <div class="carousel-bar-main">
+        <span class="carousel-indicator">
+          輪播 {{ carouselIndex + 1 }} / {{ masterCarouselRows.length }}
+        </span>
+        <p v-if="carouselCurrentRow" class="carousel-current">
+          <span class="mono">{{ carouselLabelCode }}</span>
+          {{ carouselLabelName }}
+        </p>
+      </div>
+      <div class="carousel-btns">
+        <button type="button" class="carousel-btn" @click="onCarouselPrev">上一檔</button>
+        <button
+          type="button"
+          class="carousel-btn carousel-btn--play"
+          :class="{ active: carouselPlaying }"
+          @click="onCarouselToggle"
+        >{{ carouselPlaying ? '暫停' : '播放' }}</button>
+        <button type="button" class="carousel-btn" @click="onCarouselNext">下一檔</button>
+        <button type="button" class="carousel-btn carousel-btn--chart" @click="openCarouselChart">
+          全螢幕圖
+        </button>
+        <button type="button" class="carousel-btn carousel-btn--start" @click="startMasterCarousel">
+          開始輪播
+        </button>
+      </div>
     </div>
     </template>
 
@@ -1985,7 +2044,7 @@ onUnmounted(() => {
         :warrant-info="detail"
         period="1D"
         :fullscreen-search-enabled="false"
-        :carousel-enabled="masterCarouselEnabled && engineView !== 'screener'"
+        :carousel-enabled="masterCarouselEnabled"
         :carousel-index="carouselIndex"
         :carousel-length="masterCarouselRows.length"
         :carousel-playing="carouselPlaying"
