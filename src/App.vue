@@ -306,7 +306,11 @@ const heatCarouselBarVisible = computed(
   () => engineView.value === 'heat' && carouselSource.value === 'heat' && masterCarouselEnabled.value,
 )
 const screenerCarouselBarVisible = computed(
-  () => engineView.value === 'screener' && carouselSource.value === 'screener' && masterCarouselEnabled.value,
+  () =>
+    engineView.value === 'screener'
+    && !showMasterResults.value
+    && carouselSource.value === 'screener'
+    && masterCarouselEnabled.value,
 )
 
 const carouselCurrentRow = computed(() =>
@@ -574,7 +578,7 @@ async function loadMaster() {
     if (loadRequestId === masterLoadRequestId) {
       loadingMaster.value = false
       if (engineView.value === 'screener') {
-        if (masterRows.value.length > 1) {
+        if (!showMasterResults.value && masterRows.value.length > 1) {
           applyCarouselList(masterRows.value, selected.value, 'screener')
         } else {
           clearScreenerCarousel()
@@ -1071,7 +1075,7 @@ function backToSearch() {
 
 async function selectMasterWarrant(row) {
   masterScreenerOpen.value = true
-  if (masterRows.value.length > 1) {
+  if (!showMasterResults.value && masterRows.value.length > 1) {
     applyCarouselList(masterRows.value, row, 'screener')
   } else {
     clearScreenerCarousel()
