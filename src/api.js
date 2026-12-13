@@ -189,8 +189,25 @@ export async function fetchReturnRankings({
   throw lastError || new Error('報酬排行載入失敗')
 }
 
+function warrantNameKey(name) {
+  return String(name || '').replace(/\s+/g, '')
+}
+
+/** 權證代號會回收重發：只保留與最新一筆同名稱的最後連續區段（rows 依日期遞增） */
+export function trimReusedWarrantRows(rows) {
+  if (!Array.isArray(rows) || !rows.length) return rows
+  let latest = ''
+  for (let i = rows.length - 1; i >= 0 && !latest; i -= 1) latest = warrantNameKey(rows[i]?.warrant_name)
+  if (!latest) return rows
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const key = warrantNameKey(rows[i]?.warrant_name)
+    if (key && key !== latest) return rows.slice(i + 1)
+  }
+  return rows
+}
+
 export async function fetchTimeseries({ code, limitDays = 90, start, end } = {}) {
-  return unwrap(
+  const resp = unwrap(
     await api.get('/warrants/timeseries', {
       params: {
         code,
@@ -201,6 +218,11 @@ export async function fetchTimeseries({ code, limitDays = 90, start, end } = {})
     }),
     '時間序列查詢失敗',
   )
+  if (Array.isArray(resp?.data)) {
+    const data = trimReusedWarrantRows(resp.data)
+    if (data.length !== resp.data.length) return { ...resp, data, count: data.length }
+  }
+  return resp
 }
 
 /** 後端批次技術面篩選（全市場／條件範圍，避免逐檔 timeseries） */
